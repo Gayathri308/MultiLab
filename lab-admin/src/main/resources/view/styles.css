@@ -1,0 +1,68 @@
+/* Light and Dark mode styles for Multi-Lab Dashboard */
+
+.main-container {
+    -fx-background-color: #f4f4f4;
+    -fx-transition: 0.3s;
+}
+
+.main-container.dark-mode {
+    -fx-background-color: #2c3e50;
+}
+
+.text-title {
+    -fx-fill: #2c3e50;
+    -fx-font-family: "Segoe UI", sans-serif;
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+}
+
+.dark-mode .text-title {
+    -fx-fill: white;
+}
+
+.table-view {
+    -fx-background-color: white;
+    -fx-border-color: #ddd;
+    -fx-border-radius: 5px;
+}
+
+.dark-mode .table-view {
+    -fx-background-color: #34495e;
+    -fx-border-color: #455a64;
+}
+
+.dark-mode .table-view .column-header, .dark-mode .table-view .column-header-background {
+    -fx-background-color: #2c3e50;
+    -fx-text-fill: white;
+}
+
+.dark-mode .table-view .table-cell {
+    -fx-text-fill: white;
+}
+
+.button {
+    -fx-cursor: hand;
+    -fx-font-family: "Segoe UI";
+    -fx-font-weight: 600;
+}
+
+.theme-toggle-btn {
+    -fx-background-color: #34495e;
+    -fx-text-fill: white;
+    -fx-border-radius: 15px;
+    -fx-background-radius: 15px;
+}
+
+.dark-mode .theme-toggle-btn {
+    -fx-background-color: #f1c40f;
+    -fx-text-fill: #2c3e50;
+}
+
+.status-label {
+    -fx-text-fill: #7f8c8d;
+    -fx-font-style: italic;
+}
+
+.dark-mode .status-label {
+    -fx-text-fill: #bdc3c7;
+}

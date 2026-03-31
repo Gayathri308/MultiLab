@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.text.Text?>
+
+<VBox spacing="10" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" 
+      fx:controller="com.multilab.admin.controller.MainController"
+      fx:id="mainContainer" stylesheets="@styles.css">
+    <padding>
+        <Insets top="20" right="20" bottom="20" left="20"/>
+    </padding>
+
+    <HBox alignment="CENTER_LEFT" spacing="20">
+        <Text text="Lab Computer Monitoring" fx:id="titleText" styleClass="text-title"/>
+        <Region HBox.hgrow="ALWAYS" />
+        <Button text="Refresh Data" onAction="#refreshData" styleClass="action-btn"/>
+        <ToggleButton fx:id="themeToggle" text="Dark Mode" onAction="#toggleTheme" styleClass="theme-toggle-btn"/>
+    </HBox>
+
+    <TableView fx:id="pcTable" VBox.vgrow="ALWAYS">
+        <columns>
+            <TableColumn fx:id="colHostname" text="Hostname" prefWidth="150" />
+            <TableColumn fx:id="colIp" text="IP Address" prefWidth="120" />
+            <TableColumn fx:id="colStatus" text="Status" prefWidth="100" />
+            <TableColumn fx:id="colCpu" text="CPU %" prefWidth="80" />
+            <TableColumn fx:id="colRam" text="RAM %" prefWidth="80" />
+            <TableColumn fx:id="colDisk" text="Disk %" prefWidth="80" />
+            <TableColumn fx:id="colLastUpdated" text="Last Updated" prefWidth="200" />
+        </columns>
+    </TableView>
+
+    <HBox spacing="10" alignment="CENTER_LEFT">
+        <TextField fx:id="commandField" promptText="Enter Command (e.g., cmd /c msg * HelloWorld)" HBox.hgrow="ALWAYS" />
+        <Button text="Broadcast to All" onAction="#broadcastCommand" style="-fx-background-color: #2ecc71; -fx-text-fill: white;" />
+        <Button text="Send File" onAction="#sendFile" />
+        <Label fx:id="statusLabel" text="System Ready" />
+    </HBox>
+</VBox>
