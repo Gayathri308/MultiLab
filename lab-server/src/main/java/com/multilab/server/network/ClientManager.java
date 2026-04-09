@@ -33,4 +33,19 @@ public class ClientManager {
             }
         });
     }
+
+    public static void broadcastFile(String fileName, byte[] content) {
+        com.multilab.common.model.FileData data = new com.multilab.common.model.FileData(fileName, content);
+        clients.forEach((hostname, out) -> {
+            try {
+                out.writeObject(data);
+                out.flush();
+                out.reset();
+                System.out.println("Sent file [" + fileName + "] to " + hostname);
+            } catch (IOException e) {
+                System.err.println("Failed to send file to " + hostname + ": " + e.getMessage());
+                unregisterClient(hostname);
+            }
+        });
+    }
 }

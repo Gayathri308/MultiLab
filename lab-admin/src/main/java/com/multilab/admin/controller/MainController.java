@@ -31,6 +31,7 @@ public class MainController {
     private ObservableList<ComputerModel> computerList = FXCollections.observableArrayList();
 
     public void initialize() {
+        // Map table columns to model properties
         colHostname.setCellValueFactory(new PropertyValueFactory<>("hostname"));
         colIp.setCellValueFactory(new PropertyValueFactory<>("ipAddress"));
         colStatus.setCellValueFactory(new PropertyValueFactory<>("status"));
@@ -41,6 +42,31 @@ public class MainController {
 
         pcTable.setItems(computerList);
 
+        // Professional Cell Formatting
+        colStatus.setCellFactory(column -> new TableCell<ComputerModel, String>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setGraphic(null);
+                    setStyle("");
+                } else {
+                    setText(item);
+                    if (item.equalsIgnoreCase("ACTIVE")) {
+                        setStyle("-fx-text-fill: #10b981; -fx-font-weight: bold;");
+                    } else {
+                        setStyle("-fx-text-fill: #ef4444; -fx-font-weight: bold;");
+                    }
+                }
+            }
+        });
+
+        // Format percentages to 1 decimal place
+        formatPercentageColumn(colCpu);
+        formatPercentageColumn(colRam);
+        formatPercentageColumn(colDisk);
+
         // Auto-refresh every 5 seconds
         Timer timer = new Timer(true);
         timer.scheduleAtFixedRate(new TimerTask() {
@@ -49,6 +75,21 @@ public class MainController {
                 refreshData();
             }
         }, 0, 5000);
+    }
+
+    private void formatPercentageColumn(TableColumn<ComputerModel, Double> column) {
+        column.setCellFactory(col -> new TableCell<ComputerModel, Double>() {
+            @Override
+            protected void updateItem(Double item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setStyle("");
+                } else {
+                    setText(String.format("%.1f%%", item));
+                }
+            }
+        });
     }
 
     @FXML
@@ -118,7 +159,32 @@ public class MainController {
 
     @FXML
     public void sendFile() {
-        statusLabel.setText("File distribution moved to Phase 4.");
+        javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
+        fileChooser.setTitle("Select File to Distribute");
+        java.io.File selectedFile = fileChooser.showOpenDialog(mainContainer.getScene().getWindow());
+
+        if (selectedFile != null) {
+            new Thread(() -> {
+                try {
+                    byte[] fileContent = java.nio.file.Files.readAllBytes(selectedFile.toPath());
+                    com.multilab.common.model.FileData fileData = new com.multilab.common.model.FileData(selectedFile.getName(), fileContent);
+
+                    try (java.net.Socket socket = new java.net.Socket(Constants.SERVER_IP, 8889);
+                         java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(socket.getOutputStream())) {
+                        
+                        out.writeObject(fileData);
+                        out.flush();
+
+                        javafx.application.Platform.runLater(() -> 
+                            statusLabel.setText("File distributed: " + selectedFile.getName()));
+                    }
+                } catch (Exception e) {
+                    javafx.application.Platform.runLater(() -> 
+                        statusLabel.setText("File distribution failed: " + e.getMessage()));
+                    e.printStackTrace();
+                }
+            }).start();
+        }
     }
 
     @FXML

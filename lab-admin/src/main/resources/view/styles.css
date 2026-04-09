@@ -1,68 +1,150 @@
-/* Light and Dark mode styles for Multi-Lab Dashboard */
+/* Modern Administrative Dashboard Styles */
+.root {
+    -fx-font-family: 'Segoe UI', system-ui, -apple-system;
+    -fx-base: #f4f7f6;
+}
 
 .main-container {
-    -fx-background-color: #f4f4f4;
-    -fx-transition: 0.3s;
+    -fx-background-color: linear-gradient(to bottom right, #f8fafc, #f1f5f9);
 }
 
 .main-container.dark-mode {
-    -fx-background-color: #2c3e50;
+    -fx-background-color: linear-gradient(to bottom right, #0f172a, #1e293b);
 }
 
+/* Typography */
 .text-title {
-    -fx-fill: #2c3e50;
-    -fx-font-family: "Segoe UI", sans-serif;
-    -fx-font-size: 24px;
+    -fx-font-size: 28px;
     -fx-font-weight: bold;
+    -fx-fill: #1e293b;
 }
 
 .dark-mode .text-title {
     -fx-fill: white;
 }
 
+.dark-mode .label {
+    -fx-text-fill: #e2e8f0;
+}
+
+/* Table Design */
 .table-view {
-    -fx-background-color: white;
-    -fx-border-color: #ddd;
-    -fx-border-radius: 5px;
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-color: #cbd5e1;
+    -fx-border-width: 0.5px;
+    -fx-border-radius: 8px;
 }
 
 .dark-mode .table-view {
-    -fx-background-color: #34495e;
-    -fx-border-color: #455a64;
+    -fx-border-color: #334155;
 }
 
-.dark-mode .table-view .column-header, .dark-mode .table-view .column-header-background {
-    -fx-background-color: #2c3e50;
+.table-view .column-header-background {
+    -fx-background-color: #e2e8f0;
+    -fx-background-radius: 8px 8px 0px 0px;
+}
+
+.dark-mode .table-view .column-header-background {
+    -fx-background-color: #1e293b;
+}
+
+.table-view .column-header {
+    -fx-background-color: transparent;
+    -fx-padding: 10px;
+}
+
+.table-view .column-header .label {
+    -fx-text-fill: #475569;
+    -fx-font-weight: bold;
+}
+
+.dark-mode .table-view .column-header .label {
+    -fx-text-fill: #94a3b8;
+}
+
+.table-row-cell:odd {
+    -fx-background-color: #f1f5f9;
+}
+
+.table-row-cell:even {
+    -fx-background-color: #ffffff;
+}
+
+.dark-mode .table-row-cell:odd {
+    -fx-background-color: #0f172a;
+}
+
+.dark-mode .table-row-cell:even {
+    -fx-background-color: #1e293b;
+}
+
+/* Fix for text visibility in cells */
+.dark-mode .table-cell {
+    -fx-text-fill: #f8fafc;
+}
+
+.dark-mode .table-view .placeholder .label {
+    -fx-text-fill: #94a3b8;
+}
+
+.table-row-cell:selected {
+    -fx-background-color: #3b82f633;
+    -fx-background-insets: 0;
+}
+
+/* Buttons */
+.action-btn {
+    -fx-background-color: #3b82f6;
     -fx-text-fill: white;
-}
-
-.dark-mode .table-view .table-cell {
-    -fx-text-fill: white;
-}
-
-.button {
+    -fx-font-weight: bold;
+    -fx-padding: 8px 16px;
+    -fx-background-radius: 6px;
     -fx-cursor: hand;
-    -fx-font-family: "Segoe UI";
-    -fx-font-weight: 600;
+}
+
+.action-btn:hover {
+    -fx-background-color: #2563eb;
 }
 
 .theme-toggle-btn {
-    -fx-background-color: #34495e;
+    -fx-background-radius: 20px;
+    -fx-padding: 6px 14px;
+}
+
+/* Footer / Command Bar */
+.bottom-bar {
+    -fx-background-color: #ffffff;
+    -fx-padding: 15px;
+    -fx-border-color: #e2e8f0;
+    -fx-border-width: 1px 0 0 0;
+}
+
+.dark-mode .bottom-bar {
+    -fx-background-color: #1e293b;
+    -fx-border-color: #334155;
+}
+
+.command-input {
+    -fx-background-radius: 6px;
+    -fx-padding: 8px;
+    -fx-border-color: #cbd5e1;
+    -fx-background-color: white;
+}
+
+.dark-mode .command-input {
+    -fx-background-color: #0f172a;
     -fx-text-fill: white;
-    -fx-border-radius: 15px;
-    -fx-background-radius: 15px;
+    -fx-border-color: #475569;
 }
 
-.dark-mode .theme-toggle-btn {
-    -fx-background-color: #f1c40f;
-    -fx-text-fill: #2c3e50;
+/* Status Labels */
+.status-active {
+    -fx-text-fill: #059669;
+    -fx-font-weight: bold;
 }
 
-.status-label {
-    -fx-text-fill: #7f8c8d;
-    -fx-font-style: italic;
-}
-
-.dark-mode .status-label {
-    -fx-text-fill: #bdc3c7;
+.status-down {
+    -fx-text-fill: #dc2626;
+    -fx-font-weight: bold;
 }

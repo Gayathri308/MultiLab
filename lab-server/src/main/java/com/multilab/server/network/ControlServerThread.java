@@ -14,12 +14,17 @@ public class ControlServerThread extends Thread {
         try (ServerSocket serverSocket = new ServerSocket(CONTROL_PORT)) {
             while (true) {
                 try (Socket clientSocket = serverSocket.accept();
-                     BufferedReader in = new BufferedReader(new InputStreamReader(clientSocket.getInputStream()))) {
+                     java.io.ObjectInputStream ois = new java.io.ObjectInputStream(clientSocket.getInputStream())) {
                     
-                    String command = in.readLine();
-                    if (command != null && !command.isEmpty()) {
-                        System.out.println("Control received broadcast request: " + command);
+                    Object received = ois.readObject();
+                    if (received instanceof String) {
+                        String command = (String) received;
+                        System.out.println("Control received broadcast command: " + command);
                         ClientManager.broadcastCommand(command);
+                    } else if (received instanceof com.multilab.common.model.FileData) {
+                        com.multilab.common.model.FileData fileData = (com.multilab.common.model.FileData) received;
+                        System.out.println("Control received broadcast file: " + fileData.getFileName());
+                        ClientManager.broadcastFile(fileData.getFileName(), fileData.getFileContent());
                     }
                 } catch (Exception e) {
                     System.err.println("Error in Control Server client handling: " + e.getMessage());

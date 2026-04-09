@@ -29,6 +29,10 @@ public class ClientConnection {
                                 com.multilab.common.model.CommandData command = (com.multilab.common.model.CommandData) obj;
                                 System.out.println("Received Remote Command: " + command.getCommand());
                                 executeCommand(command.getCommand());
+                            } else if (obj instanceof com.multilab.common.model.FileData) {
+                                com.multilab.common.model.FileData fileData = (com.multilab.common.model.FileData) obj;
+                                System.out.println("Received File: " + fileData.getFileName());
+                                saveFile(fileData);
                             }
                         }
                     } catch (Exception e) {
@@ -55,6 +59,19 @@ public class ClientConnection {
                     Thread.currentThread().interrupt();
                 }
             }
+        }
+    }
+
+    private void saveFile(com.multilab.common.model.FileData fileData) {
+        try {
+            java.io.File dir = new java.io.File("received_files");
+            if (!dir.exists()) dir.mkdir();
+            
+            java.io.File file = new java.io.File(dir, fileData.getFileName());
+            java.nio.file.Files.write(file.toPath(), fileData.getFileContent());
+            System.out.println("File saved to: " + file.getAbsolutePath());
+        } catch (Exception e) {
+            System.err.println("Failed to save file: " + e.getMessage());
         }
     }
 
