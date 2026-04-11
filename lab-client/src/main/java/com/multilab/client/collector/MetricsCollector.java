@@ -9,7 +9,7 @@ import java.net.UnknownHostException;
 
 public class MetricsCollector {
 
-    public static HealthData collect() {
+    public static HealthData collect(String systemKey) {
         OperatingSystemMXBean osBean = (OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
         
         String hostname = "Unknown";
@@ -41,6 +41,6 @@ public class MetricsCollector {
         long uptimeSeconds = ManagementFactory.getRuntimeMXBean().getUptime() / 1000;
         String uptime = (uptimeSeconds / 3600) + "h " + ((uptimeSeconds % 3600) / 60) + "m";
 
-        return new HealthData(hostname, ipAddress, cpuUsage, ramUsage, diskUsage, uptime);
+        return new HealthData(hostname, ipAddress, cpuUsage, ramUsage, diskUsage, uptime, systemKey);
     }
 }

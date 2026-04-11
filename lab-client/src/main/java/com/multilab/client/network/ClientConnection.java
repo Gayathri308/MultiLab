@@ -43,7 +43,7 @@ public class ClientConnection {
                 commandListener.start();
                 
                 while (running) {
-                    HealthData data = MetricsCollector.collect();
+                    HealthData data = MetricsCollector.collect(Constants.SYSTEM_KEY);
                     out.writeObject(data);
                     out.flush();
                     out.reset();

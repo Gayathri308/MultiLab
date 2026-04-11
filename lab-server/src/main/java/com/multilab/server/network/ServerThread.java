@@ -24,6 +24,12 @@ public class ServerThread implements Runnable {
             while (true) {
                 HealthData data = (HealthData) in.readObject();
                 if (data != null) {
+                    // Validate System Key
+                    if (!com.multilab.common.util.Constants.SYSTEM_KEY.equals(data.getSystemKey())) {
+                        System.err.println("Unauthorized connection attempt from: " + socket.getInetAddress() + " (Invalid Key)");
+                        break; // Disconnect
+                    }
+
                     if (clientHostname == null) {
                         clientHostname = data.getHostname();
                         com.multilab.server.network.ClientManager.registerClient(clientHostname, out);

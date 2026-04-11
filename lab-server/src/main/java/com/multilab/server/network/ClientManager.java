@@ -20,32 +20,42 @@ public class ClientManager {
     }
 
     public static void broadcastCommand(String command) {
+        sendCommandToClient(null, command);
+    }
+
+    public static void sendCommandToClient(String targetHostname, String command) {
         CommandData data = new CommandData(command);
-        clients.forEach((hostname, out) -> {
-            try {
-                out.writeObject(data);
-                out.flush();
-                out.reset();
-                System.out.println("Sent command [" + command + "] to " + hostname);
-            } catch (IOException e) {
-                System.err.println("Failed to send command to " + hostname + ": " + e.getMessage());
-                unregisterClient(hostname);
-            }
-        });
+        if (targetHostname == null) {
+            clients.forEach((host, out) -> sendObject(host, out, data));
+        } else {
+            ObjectOutputStream out = clients.get(targetHostname);
+            if (out != null) sendObject(targetHostname, out, data);
+        }
     }
 
     public static void broadcastFile(String fileName, byte[] content) {
+        sendFileToClient(null, fileName, content);
+    }
+
+    public static void sendFileToClient(String targetHostname, String fileName, byte[] content) {
         com.multilab.common.model.FileData data = new com.multilab.common.model.FileData(fileName, content);
-        clients.forEach((hostname, out) -> {
-            try {
-                out.writeObject(data);
-                out.flush();
-                out.reset();
-                System.out.println("Sent file [" + fileName + "] to " + hostname);
-            } catch (IOException e) {
-                System.err.println("Failed to send file to " + hostname + ": " + e.getMessage());
-                unregisterClient(hostname);
-            }
-        });
+        if (targetHostname == null) {
+            clients.forEach((host, out) -> sendObject(host, out, data));
+        } else {
+            ObjectOutputStream out = clients.get(targetHostname);
+            if (out != null) sendObject(targetHostname, out, data);
+        }
+    }
+
+    private static void sendObject(String hostname, ObjectOutputStream out, Object data) {
+        try {
+            out.writeObject(data);
+            out.flush();
+            out.reset();
+            System.out.println("Sent " + data.getClass().getSimpleName() + " to " + hostname);
+        } catch (IOException e) {
+            System.err.println("Failed to send to " + hostname + ": " + e.getMessage());
+            unregisterClient(hostname);
+        }
     }
 }

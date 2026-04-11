@@ -16,14 +16,16 @@ public class HealthData implements Serializable {
     private double diskUsage;
     private String uptime;
     private long timestamp;
+    private String systemKey;
 
-    public HealthData(String hostname, String ipAddress, double cpuUsage, double ramUsage, double diskUsage, String uptime) {
+    public HealthData(String hostname, String ipAddress, double cpuUsage, double ramUsage, double diskUsage, String uptime, String systemKey) {
         this.hostname = hostname;
         this.ipAddress = ipAddress;
         this.cpuUsage = cpuUsage;
         this.ramUsage = ramUsage;
         this.diskUsage = diskUsage;
         this.uptime = uptime;
+        this.systemKey = systemKey;
         this.timestamp = System.currentTimeMillis();
     }
 
@@ -35,6 +37,7 @@ public class HealthData implements Serializable {
     public double getDiskUsage() { return diskUsage; }
     public String getUptime() { return uptime; }
     public long getTimestamp() { return timestamp; }
+    public String getSystemKey() { return systemKey; }
 
     @Override
     public String toString() {

@@ -142,17 +142,27 @@ public class MainController {
             return;
         }
 
+        ComputerModel selectedPC = pcTable.getSelectionModel().getSelectedItem();
+        String targetHostname = (selectedPC != null) ? selectedPC.getHostname() : null;
+        String logMsg = (targetHostname != null) ? "Sent to " + targetHostname : "Broadcasted";
+
         new Thread(() -> {
-            try (java.net.Socket socket = new java.net.Socket(Constants.SERVER_IP, 8889);
-                 java.io.PrintWriter out = new java.io.PrintWriter(socket.getOutputStream(), true)) {
+            try (java.net.Socket socket = new java.net.Socket(Constants.SERVER_IP, Constants.CONTROL_PORT);
+                 java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(socket.getOutputStream())) {
                 
-                out.println(command);
+                com.multilab.common.model.AdminRequest request = new com.multilab.common.model.AdminRequest(
+                        com.multilab.common.model.AdminRequest.RequestType.COMMAND, targetHostname, command);
+                
+                out.writeObject(request);
+                out.flush();
+                
                 javafx.application.Platform.runLater(() -> {
-                    statusLabel.setText("Broadcasted: " + command);
+                    statusLabel.setText(logMsg + ": " + command);
                     commandField.clear();
                 });
             } catch (Exception e) {
-                javafx.application.Platform.runLater(() -> statusLabel.setText("Broadcast Failed: " + e.getMessage()));
+                javafx.application.Platform.runLater(() -> statusLabel.setText("Operation Failed: " + e.getMessage()));
+                e.printStackTrace();
             }
         }).start();
     }
@@ -164,23 +174,30 @@ public class MainController {
         java.io.File selectedFile = fileChooser.showOpenDialog(mainContainer.getScene().getWindow());
 
         if (selectedFile != null) {
+            ComputerModel selectedPC = pcTable.getSelectionModel().getSelectedItem();
+            String targetHostname = (selectedPC != null) ? selectedPC.getHostname() : null;
+            String logMsg = (targetHostname != null) ? "File sent to " + targetHostname : "File distributed";
+
             new Thread(() -> {
                 try {
                     byte[] fileContent = java.nio.file.Files.readAllBytes(selectedFile.toPath());
                     com.multilab.common.model.FileData fileData = new com.multilab.common.model.FileData(selectedFile.getName(), fileContent);
+                    
+                    com.multilab.common.model.AdminRequest request = new com.multilab.common.model.AdminRequest(
+                            com.multilab.common.model.AdminRequest.RequestType.FILE, targetHostname, fileData);
 
-                    try (java.net.Socket socket = new java.net.Socket(Constants.SERVER_IP, 8889);
+                    try (java.net.Socket socket = new java.net.Socket(Constants.SERVER_IP, Constants.CONTROL_PORT);
                          java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(socket.getOutputStream())) {
                         
-                        out.writeObject(fileData);
+                        out.writeObject(request);
                         out.flush();
 
                         javafx.application.Platform.runLater(() -> 
-                            statusLabel.setText("File distributed: " + selectedFile.getName()));
+                            statusLabel.setText(logMsg + ": " + selectedFile.getName()));
                     }
                 } catch (Exception e) {
                     javafx.application.Platform.runLater(() -> 
-                        statusLabel.setText("File distribution failed: " + e.getMessage()));
+                        statusLabel.setText("File operation failed: " + e.getMessage()));
                     e.printStackTrace();
                 }
             }).start();

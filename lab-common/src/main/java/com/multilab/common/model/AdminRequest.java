@@ -1,0 +1,26 @@
+package com.multilab.common.model;
+
+import java.io.Serializable;
+
+/**
+ * Encapsulates a request from the Admin Dashboard to the Server.
+ */
+public class AdminRequest implements Serializable {
+    private static final long serialVersionUID = 1L;
+
+    public enum RequestType { COMMAND, FILE }
+
+    private RequestType type;
+    private String targetHostname; // null for broadcast
+    private Object payload; // Command string or FileData object
+
+    public AdminRequest(RequestType type, String targetHostname, Object payload) {
+        this.type = type;
+        this.targetHostname = targetHostname;
+        this.payload = payload;
+    }
+
+    public RequestType getType() { return type; }
+    public String getTargetHostname() { return targetHostname; }
+    public Object getPayload() { return payload; }
+}
