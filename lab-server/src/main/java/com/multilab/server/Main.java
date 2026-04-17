@@ -19,8 +19,8 @@ public class Main {
         ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
         scheduler.scheduleAtFixedRate(healthService::markOfflineComputers, 10, 10, TimeUnit.SECONDS);
 
-        // Start Control Server for Admin (Remote Commands)
-        new com.multilab.server.network.ControlServerThread().start();
+        // Start Control Server for Admin (Remote Commands + Data)
+        new com.multilab.server.network.ControlServerThread(healthService).start();
 
         System.out.println("Server is starting on port " + Constants.SERVER_PORT + "...");
         

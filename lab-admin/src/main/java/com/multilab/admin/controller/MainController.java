@@ -93,45 +93,46 @@ public class MainController {
     }
 
     @FXML
+    @SuppressWarnings("unchecked")
     public void refreshData() {
-        String sql = "SELECT c.hostname, c.ip_address, c.status, c.last_updated, " +
-                     "l.cpu_usage, l.ram_usage, l.disk_usage " +
-                     "FROM computers c " +
-                     "LEFT JOIN (SELECT computer_id, cpu_usage, ram_usage, disk_usage FROM health_logs " +
-                     "WHERE id IN (SELECT MAX(id) FROM health_logs GROUP BY computer_id)) l " +
-                     "ON c.id = l.computer_id";
+        new Thread(() -> {
+            try (java.net.Socket socket = new java.net.Socket(Constants.SERVER_IP, Constants.CONTROL_PORT);
+                 java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(socket.getOutputStream());
+                 java.io.ObjectInputStream in = new java.io.ObjectInputStream(socket.getInputStream())) {
+                
+                com.multilab.common.model.AdminRequest request = new com.multilab.common.model.AdminRequest(
+                        com.multilab.common.model.AdminRequest.RequestType.GET_DATA, null, null);
+                
+                out.writeObject(request);
+                out.flush();
 
-        try (Connection conn = DBConnection.getConnection();
-             Statement stmt = conn.createStatement();
-             ResultSet rs = stmt.executeQuery(sql)) {
-
-            java.util.List<ComputerModel> tempNodes = new java.util.ArrayList<>();
-            while (rs.next()) {
-                tempNodes.add(new ComputerModel(
-                        rs.getString("hostname"),
-                        rs.getString("ip_address"),
-                        rs.getString("status"),
-                        rs.getDouble("cpu_usage"),
-                        rs.getDouble("ram_usage"),
-                        rs.getDouble("disk_usage"),
-                        rs.getString("last_updated")
-                ));
-            }
-            
-            javafx.application.Platform.runLater(() -> {
-                computerList.clear();
-                computerList.addAll(tempNodes);
-                if (!computerList.isEmpty()) {
-                    statusLabel.setText("Last sync: " + computerList.size() + " computers.");
+                Object response = in.readObject();
+                if (response instanceof java.util.List) {
+                    java.util.List<com.multilab.common.model.ComputerStatus> stats = (java.util.List<com.multilab.common.model.ComputerStatus>) response;
+                    
+                    java.util.List<ComputerModel> tempNodes = new java.util.ArrayList<>();
+                    for (com.multilab.common.model.ComputerStatus s : stats) {
+                        tempNodes.add(new ComputerModel(
+                                s.getHostname(),
+                                s.getIpAddress(),
+                                s.getStatus(),
+                                s.getCpuUsage(),
+                                s.getRamUsage(),
+                                s.getDiskUsage(),
+                                s.getLastUpdated()
+                        ));
+                    }
+                    
+                    javafx.application.Platform.runLater(() -> {
+                        computerList.clear();
+                        computerList.addAll(tempNodes);
+                        statusLabel.setText("Last sync: " + computerList.size() + " computers (Live from Server)");
+                    });
                 }
-            });
-        } catch (SQLException e) {
-            System.err.println("Database query failed: " + e.getMessage());
-            // If it's a lock, clear status
-            if (e.getErrorCode() == 90020) {
-                 javafx.application.Platform.runLater(() -> statusLabel.setText("Status: DB LOCKED (Try restarting)"));
+            } catch (Exception e) {
+                javafx.application.Platform.runLater(() -> statusLabel.setText("Status: Server Unreachable (" + e.getMessage() + ")"));
             }
-        }
+        }).start();
     }
 
     @FXML

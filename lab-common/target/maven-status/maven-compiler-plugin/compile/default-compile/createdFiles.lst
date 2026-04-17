@@ -5,4 +5,5 @@ com\multilab\common\model\AdminRequest$RequestType.class
 com\multilab\common\model\AdminRequest.class
 com\multilab\common\util\Constants.class
 com\multilab\common\model\CommandData.class
+com\multilab\common\model\ComputerStatus.class
 com\multilab\common\util\DBConnection.class

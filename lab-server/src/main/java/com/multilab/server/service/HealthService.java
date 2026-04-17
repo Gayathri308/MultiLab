@@ -1,13 +1,30 @@
 package com.multilab.server.service;
 
 import com.multilab.common.model.HealthData;
+import com.multilab.common.model.ComputerStatus;
 import com.multilab.common.util.DBConnection;
 import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
 
 public class HealthService {
     
+    private Connection conn;
+
     public HealthService() {
-        initDatabase();
+        // Ensure DB directory exists
+        try {
+            java.io.File dbDir = new java.io.File("db");
+            if (!dbDir.exists()) dbDir.mkdirs();
+        } catch (Exception e) {}
+        
+        try {
+            this.conn = DBConnection.getConnection();
+            initDatabase();
+            System.out.println("Persistent Database Connection Established.");
+        } catch (SQLException e) {
+            System.err.println("CRITICAL: Could not connect to database: " + e.getMessage());
+        }
     }
 
     private void initDatabase() {
@@ -29,43 +46,39 @@ public class HealthService {
                 "FOREIGN KEY (computer_id) REFERENCES computers(id) ON DELETE CASCADE" +
                 ");";
 
-        try (Connection conn = DBConnection.getConnection();
-             Statement stmt = conn.createStatement()) {
+        try (Statement stmt = conn.createStatement()) {
             stmt.execute(createComputers);
             stmt.execute(createHealthLogs);
-            System.out.println("Database is ready.");
+            System.out.println("Database tables initialized.");
         } catch (SQLException e) {
-            System.out.println("Database check finished (already exists).");
+            System.err.println("Database init error: " + e.getMessage());
         }
     }
 
-    public void updateComputerStatus(HealthData data) {
+    public synchronized void updateComputerStatus(HealthData data) {
+        if (conn == null) return;
+        
         String sql = "MERGE INTO computers (hostname, ip_address, status, last_updated) " +
                      "KEY(hostname) VALUES (?, ?, 'ACTIVE', CURRENT_TIMESTAMP)";
 
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, data.getHostname());
             pstmt.setString(2, data.getIpAddress());
             pstmt.executeUpdate();
-            System.out.println("Health update received for: " + data.getHostname());
+            System.out.println("Health updated in DB: " + data.getHostname());
 
-            // Get the ID of the computer to insert the log
             int computerId = getComputerId(data.getHostname());
             if (computerId != -1) {
                 saveLog(computerId, data);
             }
-
         } catch (SQLException e) {
-            System.err.println("Database error: " + e.getMessage());
+            System.err.println("Database update error: " + e.getMessage());
         }
     }
 
     private int getComputerId(String hostname) {
         String sql = "SELECT id FROM computers WHERE hostname = ?";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, hostname);
             ResultSet rs = pstmt.executeQuery();
             if (rs.next()) return rs.getInt("id");
@@ -77,8 +90,7 @@ public class HealthService {
 
     private void saveLog(int computerId, HealthData data) {
         String sql = "INSERT INTO health_logs (computer_id, cpu_usage, ram_usage, disk_usage) VALUES (?, ?, ?, ?)";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setInt(1, computerId);
             pstmt.setDouble(2, data.getCpuUsage());
             pstmt.setDouble(3, data.getRamUsage());
@@ -89,17 +101,47 @@ public class HealthService {
         }
     }
     
-    public void markOfflineComputers() {
-        // Mark computers as DOWN if no update in last 15 seconds
-        String sql = "UPDATE computers SET status = 'DOWN' WHERE last_updated < DATEADD('SECOND', -15, NOW())";
-        try (Connection conn = DBConnection.getConnection();
-             Statement stmt = conn.createStatement()) {
+    public synchronized void markOfflineComputers() {
+        if (conn == null) return;
+        String sql = "UPDATE computers SET status = 'DOWN' WHERE status = 'ACTIVE' AND last_updated < DATEADD('SECOND', -15, NOW())";
+        try (Statement stmt = conn.createStatement()) {
             int updated = stmt.executeUpdate(sql);
             if (updated > 0) {
-                System.out.println("Alert: " + updated + " computer(s) marked as DOWN due to inactivity.");
+                System.out.println("Alert: " + updated + " computer(s) marked as DOWN.");
             }
         } catch (SQLException e) {
-            // Might fail if DB not setup, just ignore for now
+            System.err.println("Mark offline error: " + e.getMessage());
         }
+    }
+
+    public synchronized List<ComputerStatus> getAllComputers() {
+        List<ComputerStatus> list = new ArrayList<>();
+        if (conn == null) return list;
+
+        String sql = "SELECT c.hostname, c.ip_address, c.status, c.last_updated, " +
+                     "l.cpu_usage, l.ram_usage, l.disk_usage " +
+                     "FROM computers c " +
+                     "LEFT JOIN (SELECT computer_id, cpu_usage, ram_usage, disk_usage FROM health_logs " +
+                     "WHERE id IN (SELECT MAX(id) FROM health_logs GROUP BY computer_id)) l " +
+                     "ON c.id = l.computer_id";
+        
+        try (Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+            
+            while (rs.next()) {
+                list.add(new ComputerStatus(
+                    rs.getString("hostname"),
+                    rs.getString("ip_address"),
+                    rs.getString("status"),
+                    rs.getDouble("cpu_usage"),
+                    rs.getDouble("ram_usage"),
+                    rs.getDouble("disk_usage"),
+                    rs.getString("last_updated")
+                ));
+            }
+        } catch (SQLException e) {
+            System.err.println("GetAll error: " + e.getMessage());
+        }
+        return list;
     }
 }
