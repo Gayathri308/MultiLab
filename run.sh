@@ -8,6 +8,9 @@ JAVA_HOME="$HOME/.sdkman/candidates/java/22.0.1-tem"
 export JAVA_HOME
 export PATH=$JAVA_HOME/bin:$PATH
 
+#2. Fix permissions BEFORE using mvn
+chmod +x $PROJECT_DIR/.maven_temp/apache-maven-3.9.6/bin/*
+
 echo "🔧 Building project..."
 cd $PROJECT_DIR || exit
 $MVN clean install
