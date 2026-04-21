@@ -12,6 +12,7 @@ import javafx.scene.layout.VBox;
 import java.sql.*;
 import java.util.Timer;
 import java.util.TimerTask;
+import javafx.application.Platform;
 
 public class MainController {
 
@@ -27,6 +28,9 @@ public class MainController {
     @FXML private TextField commandField;
     @FXML private VBox mainContainer;
     @FXML private ToggleButton themeToggle;
+    @FXML private VBox chatHistoryBox;
+    @FXML private TextField chatInputField;
+    @FXML private ScrollPane chatScrollPane;
 
     private ObservableList<ComputerModel> computerList = FXCollections.observableArrayList();
 
@@ -75,6 +79,61 @@ public class MainController {
                 refreshData();
             }
         }, 0, 5000);
+
+        // Initialize Chatbot with a welcome message
+        addBotMessage("Hello Admin! I am your Lab Assistant. How can I help you today with errors or computer issues?");
+    }
+
+    private void addBotMessage(String message) {
+        javafx.application.Platform.runLater(() -> {
+            Label label = new Label("AI: " + message);
+            label.getStyleClass().addAll("message-bubble", "bot-bubble");
+            label.setWrapText(true);
+            chatHistoryBox.getChildren().add(label);
+            chatScrollPane.setVvalue(1.0);
+        });
+    }
+
+    private void addUserMessage(String message) {
+        Label label = new Label("You: " + message);
+        label.getStyleClass().addAll("message-bubble", "user-bubble");
+        label.setWrapText(true);
+        chatHistoryBox.getChildren().add(label);
+        chatScrollPane.setVvalue(1.0);
+    }
+
+    @FXML
+    public void handleChatMessage() {
+        String userText = chatInputField.getText();
+        if (userText == null || userText.trim().isEmpty()) return;
+
+        addUserMessage(userText);
+        chatInputField.clear();
+
+        // Simple Diagnostic Logic
+        String response = getChatbotResponse(userText.toLowerCase());
+        
+        // Simulate thinking delay
+        new Thread(() -> {
+            try { Thread.sleep(500); } catch (InterruptedException e) {}
+            addBotMessage(response);
+        }).start();
+    }
+
+    private String getChatbotResponse(String input) {
+        if (input.contains("connect") || input.contains("offline") || input.contains("down")) {
+            return "Connection Issues? Check: 1. Is the student's PC on the same LAN? 2. Is the IP in config.properties correct? 3. Is Windows Firewall blocking port 8888?";
+        } else if (input.contains("install") || input.contains("software") || input.contains("deploy")) {
+            return "Deployment Tips: Ensure you select a valid .exe or .msi file. For .msi, I use silent flags automatically. If it fails, check if the client has admin rights.";
+        } else if (input.contains("cpu") || input.contains("high usage") || input.contains("ram")) {
+            return "Performance Alert: High CPU/RAM usually means a heavy process or malware. You can use the 'Execute Broadcast' with 'tasklist' to see what's running.";
+        } else if (input.contains("file") || input.contains("transfer")) {
+            return "File Transfer: Files are saved in the 'received_files' folder on the client's desktop/directory. Check disk space if it fails.";
+        } else if (input.contains("help") || input.contains("error")) {
+            return "I can help with: Connection failures, Software installation errors, Performance monitoring, and Command execution issues. What's wrong?";
+        } else {
+            return "I'm not sure about that. Try asking about 'connection', 'installation', 'high cpu', or 'how to send files'.";
+        }
     }
 
     private void formatPercentageColumn(TableColumn<ComputerModel, Double> column) {
@@ -213,6 +272,46 @@ public class MainController {
         } else {
             mainContainer.getStyleClass().remove("dark-mode");
             themeToggle.setText("Dark Mode");
+        }
+    }
+
+    @FXML
+    public void deploySoftware() {
+        javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
+        fileChooser.setTitle("Select Software to Deploy & Install");
+        fileChooser.getExtensionFilters().addAll(
+            new javafx.stage.FileChooser.ExtensionFilter("Installers", "*.exe", "*.msi", "*.bat", "*.sh")
+        );
+        java.io.File selectedFile = fileChooser.showOpenDialog(mainContainer.getScene().getWindow());
+
+        if (selectedFile != null) {
+            ComputerModel selectedPC = pcTable.getSelectionModel().getSelectedItem();
+            String targetHostname = (selectedPC != null) ? selectedPC.getHostname() : null;
+            String logMsg = (targetHostname != null) ? "Deploying to " + targetHostname : "Deploying to ALL connected systems";
+
+            new Thread(() -> {
+                try {
+                    byte[] fileContent = java.nio.file.Files.readAllBytes(selectedFile.toPath());
+                    com.multilab.common.model.FileData fileData = new com.multilab.common.model.FileData(selectedFile.getName(), fileContent, true);
+                    
+                    com.multilab.common.model.AdminRequest request = new com.multilab.common.model.AdminRequest(
+                            com.multilab.common.model.AdminRequest.RequestType.INSTALL, targetHostname, fileData);
+
+                    try (java.net.Socket socket = new java.net.Socket(Constants.SERVER_IP, Constants.CONTROL_PORT);
+                         java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(socket.getOutputStream())) {
+                        
+                        out.writeObject(request);
+                        out.flush();
+
+                        javafx.application.Platform.runLater(() -> 
+                            statusLabel.setText(logMsg + ": " + selectedFile.getName()));
+                    }
+                } catch (Exception e) {
+                    javafx.application.Platform.runLater(() -> 
+                        statusLabel.setText("Deployment failed: " + e.getMessage()));
+                    e.printStackTrace();
+                }
+            }).start();
         }
     }
 }

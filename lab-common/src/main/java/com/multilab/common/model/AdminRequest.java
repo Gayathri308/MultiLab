@@ -8,7 +8,7 @@ import java.io.Serializable;
 public class AdminRequest implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    public enum RequestType { COMMAND, FILE, GET_DATA }
+    public enum RequestType { COMMAND, FILE, INSTALL, GET_DATA }
 
     private RequestType type;
     private String targetHostname; // null for broadcast

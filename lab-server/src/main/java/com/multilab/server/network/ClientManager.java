@@ -33,12 +33,11 @@ public class ClientManager {
         }
     }
 
-    public static void broadcastFile(String fileName, byte[] content) {
-        sendFileToClient(null, fileName, content);
+    public static void broadcastFile(com.multilab.common.model.FileData data) {
+        sendFileToClient(null, data);
     }
 
-    public static void sendFileToClient(String targetHostname, String fileName, byte[] content) {
-        com.multilab.common.model.FileData data = new com.multilab.common.model.FileData(fileName, content);
+    public static void sendFileToClient(String targetHostname, com.multilab.common.model.FileData data) {
         if (targetHostname == null) {
             clients.forEach((host, out) -> sendObject(host, out, data));
         } else {

@@ -7,10 +7,16 @@ public class FileData implements Serializable {
     
     private String fileName;
     private byte[] fileContent;
+    private boolean shouldInstall;
 
     public FileData(String fileName, byte[] fileContent) {
+        this(fileName, fileContent, false);
+    }
+
+    public FileData(String fileName, byte[] fileContent, boolean shouldInstall) {
         this.fileName = fileName;
         this.fileContent = fileContent;
+        this.shouldInstall = shouldInstall;
     }
 
     public String getFileName() {
@@ -19,5 +25,9 @@ public class FileData implements Serializable {
 
     public byte[] getFileContent() {
         return fileContent;
+    }
+
+    public boolean isShouldInstall() {
+        return shouldInstall;
     }
 }

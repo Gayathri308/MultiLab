@@ -33,9 +33,10 @@ public class ControlServerThread extends Thread {
                             if (request.getType() == com.multilab.common.model.AdminRequest.RequestType.COMMAND) {
                                 String cmd = (String) request.getPayload();
                                 ClientManager.sendCommandToClient(target, cmd);
-                            } else if (request.getType() == com.multilab.common.model.AdminRequest.RequestType.FILE) {
+                            } else if (request.getType() == com.multilab.common.model.AdminRequest.RequestType.FILE || 
+                                       request.getType() == com.multilab.common.model.AdminRequest.RequestType.INSTALL) {
                                 com.multilab.common.model.FileData file = (com.multilab.common.model.FileData) request.getPayload();
-                                ClientManager.sendFileToClient(target, file.getFileName(), file.getFileContent());
+                                ClientManager.sendFileToClient(target, file);
                             }
                         }
                     }

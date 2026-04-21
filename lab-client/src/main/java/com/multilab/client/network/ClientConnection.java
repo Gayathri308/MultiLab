@@ -70,9 +70,37 @@ public class ClientConnection {
             java.io.File file = new java.io.File(dir, fileData.getFileName());
             java.nio.file.Files.write(file.toPath(), fileData.getFileContent());
             System.out.println("File saved to: " + file.getAbsolutePath());
+
+            if (fileData.isShouldInstall()) {
+                System.out.println("Target file marked for auto-installation. Initiating...");
+                installFile(file);
+            }
         } catch (Exception e) {
-            System.err.println("Failed to save file: " + e.getMessage());
+            System.err.println("Failed to save or process file: " + e.getMessage());
         }
+    }
+
+    private void installFile(java.io.File file) {
+        String fileName = file.getName().toLowerCase();
+        String command = "";
+        
+        if (fileName.endsWith(".msi")) {
+            command = "msiexec /i \"" + file.getAbsolutePath() + "\" /quiet /qn";
+        } else if (fileName.endsWith(".exe")) {
+            // Trying common silent flags. This varies by installer type (NSIS, Inno, InstallShield)
+            // /S is the most common.
+            command = "\"" + file.getAbsolutePath() + "\" /S";
+        } else if (fileName.endsWith(".bat") || fileName.endsWith(".cmd")) {
+            command = "\"" + file.getAbsolutePath() + "\"";
+        } else if (fileName.endsWith(".sh")) {
+            command = "bash \"" + file.getAbsolutePath() + "\"";
+        } else {
+            System.out.println("Unknown file type for auto-installation. Attempting direct execution...");
+            command = "\"" + file.getAbsolutePath() + "\"";
+        }
+
+        System.out.println("Executing Installation Command: " + command);
+        executeCommand(command);
     }
 
     private void executeCommand(String command) {

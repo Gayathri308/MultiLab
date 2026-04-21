@@ -21,25 +21,42 @@
     </HBox>
 
     <!-- Main Content Area -->
-    <VBox VBox.vgrow="ALWAYS" style="-fx-padding: 0 25 20 25;">
-        <TableView fx:id="pcTable" VBox.vgrow="ALWAYS">
-            <columns>
-                <TableColumn fx:id="colHostname" text="HOSTNAME" prefWidth="180" />
-                <TableColumn fx:id="colIp" text="IP ADDRESS" prefWidth="140" />
-                <TableColumn fx:id="colStatus" text="STATUS" prefWidth="100" />
-                <TableColumn fx:id="colCpu" text="CPU %" prefWidth="90" />
-                <TableColumn fx:id="colRam" text="RAM %" prefWidth="90" />
-                <TableColumn fx:id="colDisk" text="DISK %" prefWidth="90" />
-                <TableColumn fx:id="colLastUpdated" text="LAST UPDATED" prefWidth="220" />
-            </columns>
-        </TableView>
-    </VBox>
+    <SplitPane VBox.vgrow="ALWAYS" dividerPositions="0.75" style="-fx-background-color: transparent;">
+        <VBox style="-fx-padding: 0 10 20 25;">
+            <TableView fx:id="pcTable" VBox.vgrow="ALWAYS">
+                <columns>
+                    <TableColumn fx:id="colHostname" text="HOSTNAME" prefWidth="180" />
+                    <TableColumn fx:id="colIp" text="IP ADDRESS" prefWidth="140" />
+                    <TableColumn fx:id="colStatus" text="STATUS" prefWidth="100" />
+                    <TableColumn fx:id="colCpu" text="CPU %" prefWidth="90" />
+                    <TableColumn fx:id="colRam" text="RAM %" prefWidth="90" />
+                    <TableColumn fx:id="colDisk" text="DISK %" prefWidth="90" />
+                    <TableColumn fx:id="colLastUpdated" text="LAST UPDATED" prefWidth="220" />
+                </columns>
+            </TableView>
+        </VBox>
+
+        <!-- Chatbot Sidebar -->
+        <VBox prefWidth="300" styleClass="chat-container">
+            <HBox styleClass="chat-header" alignment="CENTER_LEFT">
+                <Label text="Lab AI Assistant" />
+            </HBox>
+            <ScrollPane fx:id="chatScrollPane" VBox.vgrow="ALWAYS" fitToWidth="true" styleClass="chat-history">
+                <VBox fx:id="chatHistoryBox" spacing="10" />
+            </ScrollPane>
+            <HBox spacing="10" styleClass="chat-input-area">
+                <TextField fx:id="chatInputField" promptText="Ask me about errors..." HBox.hgrow="ALWAYS" onAction="#handleChatMessage"/>
+                <Button text="Send" onAction="#handleChatMessage" styleClass="action-btn" style="-fx-font-size: 11px;"/>
+            </HBox>
+        </VBox>
+    </SplitPane>
 
     <!-- Bottom Command Bar -->
     <HBox spacing="15" alignment="CENTER_LEFT" styleClass="bottom-bar">
         <TextField fx:id="commandField" promptText="Type a command to run on all PCs..." HBox.hgrow="ALWAYS" styleClass="command-input"/>
         <Button text="Execute Broadcast" onAction="#broadcastCommand" styleClass="action-btn" style="-fx-background-color: #10b981;"/>
         <Button text="Send File" onAction="#sendFile" styleClass="action-btn" style="-fx-background-color: #6366f1;"/>
+        <Button text="Deploy &amp; Install" onAction="#deploySoftware" styleClass="action-btn" style="-fx-background-color: #f59e0b;"/>
         <Separator orientation="VERTICAL" />
         <Label fx:id="statusLabel" text="System Health: Optimal" style="-fx-font-weight: bold; -fx-text-fill: #64748b;"/>
     </HBox>
