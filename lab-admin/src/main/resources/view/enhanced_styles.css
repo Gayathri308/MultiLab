@@ -69,7 +69,7 @@
     -fx-font-weight: 500;
 }
 
-.form-input {
+.login-container .form-input {
     -fx-pref-height: 45px;
     -fx-background-color: rgba(255, 255, 255, 0.15);
     -fx-border-color: #3a3a5c;
@@ -81,7 +81,7 @@
     -fx-border-width: 1;
 }
 
-.form-input:focused {
+.login-container .form-input:focused {
     -fx-border-color: #4a9eff;
     -fx-border-width: 2;
     -fx-background-color: rgba(255, 255, 255, 0.2);
@@ -89,13 +89,13 @@
     -fx-effect: dropshadow(three-pass-box, rgba(74, 158, 255, 0.3), 6, 0, 0, 0);
 }
 
-.form-input:hover {
+.login-container .form-input:hover {
     -fx-border-color: #5a5a7c;
     -fx-background-color: rgba(255, 255, 255, 0.18);
     -fx-text-fill: #ffffff;
 }
 
-.form-input:disabled {
+.login-container .form-input:disabled {
     -fx-opacity: 0.6;
     -fx-background-color: rgba(255, 255, 255, 0.05);
     -fx-border-color: #2a2a4c;
@@ -118,8 +118,8 @@
 
 .remember-checkbox:selected .mark {
     -fx-background-color: #ffffff;
-    -fx-shape: "M 0 4 L 2 6 L 6 0";
-    -fx-scale-shape: true;
+    -fx-padding: 4px;
+    -fx-shape: "M11.2,1.5l-5.6,5.6L3,4.5L1.5,6l4.1,4.1l7.1-7.1L11.2,1.5z";
 }
 
 .remember-checkbox:selected .box {
