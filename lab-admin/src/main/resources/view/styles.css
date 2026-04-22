@@ -1,7 +1,12 @@
 /* Modern Administrative Dashboard Styles */
 .root {
-    -fx-font-family: 'Segoe UI', system-ui, -apple-system;
+    -fx-font-family: 'Inter', 'Segoe UI', system-ui, -apple-system;
     -fx-base: #f4f7f6;
+}
+
+.dark-mode {
+    -fx-base: #0f172a;
+    -fx-control-inner-background: #0f172a;
 }
 
 .main-container {
@@ -37,6 +42,7 @@
 }
 
 .dark-mode .table-view {
+    -fx-background-color: #0f172a;
     -fx-border-color: #334155;
 }
 
@@ -107,6 +113,10 @@
     -fx-background-color: #2563eb;
 }
 
+.dark-mode .action-btn {
+    -fx-effect: dropshadow(three-pass-box, rgba(59, 130, 246, 0.3), 8, 0, 0, 0);
+}
+
 .theme-toggle-btn {
     -fx-background-radius: 20px;
     -fx-padding: 6px 14px;
@@ -136,6 +146,21 @@
     -fx-background-color: #0f172a;
     -fx-text-fill: white;
     -fx-border-color: #475569;
+}
+
+.dark-mode .text-field {
+    -fx-background-color: #0f172a;
+    -fx-text-fill: white;
+    -fx-border-color: #475569;
+    -fx-prompt-text-fill: #64748b;
+}
+
+.dark-mode .separator:vertical .line {
+    -fx-border-color: #334155;
+}
+
+.dark-mode .separator:horizontal .line {
+    -fx-border-color: #334155;
 }
 
 /* Status Labels */
@@ -174,13 +199,20 @@
 
 .chat-history {
     -fx-background-color: transparent;
+    -fx-background: transparent;
     -fx-padding: 10px;
+}
+
+.dark-mode .chat-history,
+.dark-mode .chat-history .viewport,
+.dark-mode .chat-history .content {
+    -fx-background-color: #0f172a;
 }
 
 .message-bubble {
     -fx-padding: 8px 12px;
     -fx-background-radius: 12px;
-    -fx-max-width: 200px;
+    -fx-max-width: 260px;
 }
 
 .bot-bubble {
@@ -210,4 +242,13 @@
 .dark-mode .chat-input-area {
     -fx-background-color: #1e293b;
     -fx-border-color: #334155;
+}
+
+/* Fix for split pane dividers in dark mode */
+.dark-mode .split-pane {
+    -fx-background-color: transparent;
+}
+
+.dark-mode .split-pane-divider {
+    -fx-background-color: #334155;
 }
