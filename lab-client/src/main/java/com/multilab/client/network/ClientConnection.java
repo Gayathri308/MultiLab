@@ -10,6 +10,8 @@ import java.net.Socket;
 public class ClientConnection {
     private boolean running = true;
 
+    private static String currentStatusMessage = "System Healthy";
+
     public void start() {
         System.out.println("Client started. Attempting to connect to server...");
         
@@ -32,6 +34,7 @@ public class ClientConnection {
                             } else if (obj instanceof com.multilab.common.model.FileData) {
                                 com.multilab.common.model.FileData fileData = (com.multilab.common.model.FileData) obj;
                                 System.out.println("Received File: " + fileData.getFileName());
+                                currentStatusMessage = "Received: " + fileData.getFileName();
                                 saveFile(fileData);
                             }
                         }
@@ -43,12 +46,12 @@ public class ClientConnection {
                 commandListener.start();
                 
                 while (running) {
-                    HealthData data = MetricsCollector.collect(Constants.SYSTEM_KEY);
+                    com.multilab.common.model.HealthData data = MetricsCollector.collect(Constants.SYSTEM_KEY);
+                    data.setLastMessage(currentStatusMessage);
                     out.writeObject(data);
                     out.flush();
                     out.reset();
                     
-                    System.out.println("Sent heartbeat: " + data);
                     Thread.sleep(Constants.HEARTBEAT_INTERVAL_MS);
                 }
             } catch (Exception e) {
@@ -72,10 +75,13 @@ public class ClientConnection {
             System.out.println("File saved to: " + file.getAbsolutePath());
 
             if (fileData.isShouldInstall()) {
-                System.out.println("Target file marked for auto-installation. Initiating...");
-                installFile(file);
+                currentStatusMessage = "Installing: " + fileData.getFileName();
+                new Thread(() -> installFile(file)).start();
+            } else {
+                currentStatusMessage = "Received: " + fileData.getFileName();
             }
         } catch (Exception e) {
+            currentStatusMessage = "File Error: " + e.getMessage();
             System.err.println("Failed to save or process file: " + e.getMessage());
         }
     }
@@ -85,32 +91,44 @@ public class ClientConnection {
         String command = "";
         
         if (fileName.endsWith(".msi")) {
-            command = "msiexec /i \"" + file.getAbsolutePath() + "\" /quiet /qn";
+            command = "msiexec /i \"" + file.getAbsolutePath() + "\" /quiet /qn /norestart";
         } else if (fileName.endsWith(".exe")) {
-            // Trying common silent flags. This varies by installer type (NSIS, Inno, InstallShield)
-            // /S is the most common.
-            command = "\"" + file.getAbsolutePath() + "\" /S";
+            // Trying multiple common silent flags to increase success rate
+            command = "\"" + file.getAbsolutePath() + "\" /S /silent /verysilent /quiet";
         } else if (fileName.endsWith(".bat") || fileName.endsWith(".cmd")) {
             command = "\"" + file.getAbsolutePath() + "\"";
         } else if (fileName.endsWith(".sh")) {
             command = "bash \"" + file.getAbsolutePath() + "\"";
         } else {
-            System.out.println("Unknown file type for auto-installation. Attempting direct execution...");
             command = "\"" + file.getAbsolutePath() + "\"";
         }
 
-        System.out.println("Executing Installation Command: " + command);
-        executeCommand(command);
+        try {
+            System.out.println("Executing Installation: " + command);
+            Process process = Runtime.getRuntime().exec(command);
+            boolean finished = process.waitFor(5, java.util.concurrent.TimeUnit.MINUTES);
+            
+            if (finished) {
+                int exitCode = process.exitValue();
+                if (exitCode == 0) {
+                    currentStatusMessage = "Success: " + file.getName();
+                } else {
+                    currentStatusMessage = "Fail (Code " + exitCode + "): " + file.getName();
+                }
+            } else {
+                currentStatusMessage = "Install Timeout: " + file.getName();
+                process.destroyForcibly();
+            }
+        } catch (Exception e) {
+            currentStatusMessage = "Install Error: " + e.getMessage();
+        }
     }
 
     private void executeCommand(String command) {
         try {
-            System.out.println("Executing: " + command);
-            Process process = Runtime.getRuntime().exec(command);
-            process.waitFor();
-            System.out.println("Command execution complete with status: " + process.exitValue());
+            Runtime.getRuntime().exec(command);
         } catch (Exception e) {
-            System.err.println("Command failed to execute: " + e.getMessage());
+            System.err.println("Command failed: " + e.getMessage());
         }
     }
 

@@ -17,6 +17,7 @@ public class HealthData implements Serializable {
     private String uptime;
     private long timestamp;
     private String systemKey;
+    private String lastMessage;
 
     public HealthData(String hostname, String ipAddress, double cpuUsage, double ramUsage, double diskUsage, String uptime, String systemKey) {
         this.hostname = hostname;
@@ -27,7 +28,11 @@ public class HealthData implements Serializable {
         this.uptime = uptime;
         this.systemKey = systemKey;
         this.timestamp = System.currentTimeMillis();
+        this.lastMessage = "System Healthy";
     }
+
+    public String getLastMessage() { return lastMessage; }
+    public void setLastMessage(String lastMessage) { this.lastMessage = lastMessage; }
 
     // Getters and Setters
     public String getHostname() { return hostname; }

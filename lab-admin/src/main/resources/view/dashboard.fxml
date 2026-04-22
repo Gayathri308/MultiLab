@@ -31,6 +31,7 @@
                     <TableColumn fx:id="colCpu" text="CPU %" prefWidth="90" />
                     <TableColumn fx:id="colRam" text="RAM %" prefWidth="90" />
                     <TableColumn fx:id="colDisk" text="DISK %" prefWidth="90" />
+                    <TableColumn fx:id="colLastMessage" text="ACTIVITY / LOG" prefWidth="250" />
                     <TableColumn fx:id="colLastUpdated" text="LAST UPDATED" prefWidth="220" />
                 </columns>
             </TableView>

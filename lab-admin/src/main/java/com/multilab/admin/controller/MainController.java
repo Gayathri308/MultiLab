@@ -23,6 +23,7 @@ public class MainController {
     @FXML private TableColumn<ComputerModel, Double> colCpu;
     @FXML private TableColumn<ComputerModel, Double> colRam;
     @FXML private TableColumn<ComputerModel, Double> colDisk;
+    @FXML private TableColumn<ComputerModel, String> colLastMessage;
     @FXML private TableColumn<ComputerModel, String> colLastUpdated;
     @FXML private Label statusLabel;
     @FXML private TextField commandField;
@@ -42,6 +43,7 @@ public class MainController {
         colCpu.setCellValueFactory(new PropertyValueFactory<>("cpuUsage"));
         colRam.setCellValueFactory(new PropertyValueFactory<>("ramUsage"));
         colDisk.setCellValueFactory(new PropertyValueFactory<>("diskUsage"));
+        colLastMessage.setCellValueFactory(new PropertyValueFactory<>("lastMessage"));
         colLastUpdated.setCellValueFactory(new PropertyValueFactory<>("lastUpdated"));
 
         pcTable.setItems(computerList);
@@ -178,7 +180,8 @@ public class MainController {
                                 s.getCpuUsage(),
                                 s.getRamUsage(),
                                 s.getDiskUsage(),
-                                s.getLastUpdated()
+                                s.getLastUpdated(),
+                                s.getLastMessage()
                         ));
                     }
                     
@@ -194,6 +197,34 @@ public class MainController {
         }).start();
     }
 
+    private String showTargetSelector(String title) {
+        java.util.List<String> options = new java.util.ArrayList<>();
+        options.add("EVERYONE (Broadcast)");
+        for (ComputerModel m : computerList) {
+            options.add(m.getHostname());
+        }
+
+        javafx.scene.control.ChoiceDialog<String> dialog = new javafx.scene.control.ChoiceDialog<>("EVERYONE (Broadcast)", options);
+        dialog.initOwner(mainContainer.getScene().getWindow());
+        dialog.setTitle(title);
+        dialog.setHeaderText("Choose target system(s)");
+        dialog.setContentText("Select Computer:");
+        
+        // Add dark mode support to dialog
+        if (mainContainer.getStyleClass().contains("dark-mode")) {
+            dialog.getDialogPane().getStyleClass().add("dark-mode");
+            dialog.getDialogPane().getStylesheets().add(getClass().getResource("/view/styles.css").toExternalForm());
+        }
+
+        java.util.Optional<String> result = dialog.showAndWait();
+        
+        if (result.isPresent()) {
+            String selected = result.get();
+            return selected.equals("EVERYONE (Broadcast)") ? null : selected;
+        }
+        return "CANCELLED";
+    }
+
     @FXML
     public void broadcastCommand() {
         String command = commandField.getText();
@@ -202,8 +233,9 @@ public class MainController {
             return;
         }
 
-        ComputerModel selectedPC = pcTable.getSelectionModel().getSelectedItem();
-        String targetHostname = (selectedPC != null) ? selectedPC.getHostname() : null;
+        String targetHostname = showTargetSelector("Execute Command");
+        if ("CANCELLED".equals(targetHostname)) return;
+
         String logMsg = (targetHostname != null) ? "Sent to " + targetHostname : "Broadcasted";
 
         new Thread(() -> {
@@ -231,11 +263,16 @@ public class MainController {
     public void sendFile() {
         javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
         fileChooser.setTitle("Select File to Distribute");
-        java.io.File selectedFile = fileChooser.showOpenDialog(mainContainer.getScene().getWindow());
+        javafx.stage.Stage stage = (javafx.stage.Stage) mainContainer.getScene().getWindow();
+        java.io.File selectedFile = fileChooser.showOpenDialog(stage);
+        
+        // Re-ensure maximized after file chooser closes
+        stage.setMaximized(true);
 
         if (selectedFile != null) {
-            ComputerModel selectedPC = pcTable.getSelectionModel().getSelectedItem();
-            String targetHostname = (selectedPC != null) ? selectedPC.getHostname() : null;
+            String targetHostname = showTargetSelector("Send File");
+            if ("CANCELLED".equals(targetHostname)) return;
+            
             String logMsg = (targetHostname != null) ? "File sent to " + targetHostname : "File distributed";
 
             new Thread(() -> {
@@ -282,11 +319,16 @@ public class MainController {
         fileChooser.getExtensionFilters().addAll(
             new javafx.stage.FileChooser.ExtensionFilter("Installers", "*.exe", "*.msi", "*.bat", "*.sh")
         );
-        java.io.File selectedFile = fileChooser.showOpenDialog(mainContainer.getScene().getWindow());
+        javafx.stage.Stage stage = (javafx.stage.Stage) mainContainer.getScene().getWindow();
+        java.io.File selectedFile = fileChooser.showOpenDialog(stage);
+        
+        // Re-ensure maximized after file chooser closes
+        stage.setMaximized(true);
 
         if (selectedFile != null) {
-            ComputerModel selectedPC = pcTable.getSelectionModel().getSelectedItem();
-            String targetHostname = (selectedPC != null) ? selectedPC.getHostname() : null;
+            String targetHostname = showTargetSelector("Deploy & Install Software");
+            if ("CANCELLED".equals(targetHostname)) return;
+
             String logMsg = (targetHostname != null) ? "Deploying to " + targetHostname : "Deploying to ALL connected systems";
 
             new Thread(() -> {

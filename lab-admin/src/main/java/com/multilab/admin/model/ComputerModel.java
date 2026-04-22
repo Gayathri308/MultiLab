@@ -11,8 +11,9 @@ public class ComputerModel {
     private final SimpleDoubleProperty ramUsage;
     private final SimpleDoubleProperty diskUsage;
     private final SimpleStringProperty lastUpdated;
+    private final SimpleStringProperty lastMessage;
 
-    public ComputerModel(String hostname, String ipAddress, String status, double cpu, double ram, double disk, String lastUpdated) {
+    public ComputerModel(String hostname, String ipAddress, String status, double cpu, double ram, double disk, String lastUpdated, String lastMessage) {
         this.hostname = new SimpleStringProperty(hostname);
         this.ipAddress = new SimpleStringProperty(ipAddress);
         this.status = new SimpleStringProperty(status);
@@ -20,7 +21,10 @@ public class ComputerModel {
         this.ramUsage = new SimpleDoubleProperty(ram);
         this.diskUsage = new SimpleDoubleProperty(disk);
         this.lastUpdated = new SimpleStringProperty(lastUpdated);
+        this.lastMessage = new SimpleStringProperty(lastMessage);
     }
+
+    public String getLastMessage() { return lastMessage.get(); }
 
     public String getHostname() { return hostname.get(); }
     public String getIpAddress() { return ipAddress.get(); }

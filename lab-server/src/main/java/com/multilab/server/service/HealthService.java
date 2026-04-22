@@ -33,6 +33,7 @@ public class HealthService {
                 "hostname VARCHAR(255) UNIQUE NOT NULL," +
                 "ip_address VARCHAR(45)," +
                 "status VARCHAR(10) DEFAULT 'DOWN'," +
+                "last_message VARCHAR(500) DEFAULT 'Healthy'," +
                 "last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP" +
                 ");";
 
@@ -49,6 +50,14 @@ public class HealthService {
         try (Statement stmt = conn.createStatement()) {
             stmt.execute(createComputers);
             stmt.execute(createHealthLogs);
+            
+            // Migration for existing databases
+            try {
+                stmt.execute("ALTER TABLE computers ADD COLUMN IF NOT EXISTS last_message VARCHAR(500) DEFAULT 'Healthy'");
+            } catch (Exception e) {
+                // Column might already exist or DB doesn't support IF NOT EXISTS in ALTER
+            }
+            
             System.out.println("Database tables initialized.");
         } catch (SQLException e) {
             System.err.println("Database init error: " + e.getMessage());
@@ -58,12 +67,13 @@ public class HealthService {
     public synchronized void updateComputerStatus(HealthData data) {
         if (conn == null) return;
         
-        String sql = "MERGE INTO computers (hostname, ip_address, status, last_updated) " +
-                     "KEY(hostname) VALUES (?, ?, 'ACTIVE', CURRENT_TIMESTAMP)";
+        String sql = "MERGE INTO computers (hostname, ip_address, status, last_message, last_updated) " +
+                     "KEY(hostname) VALUES (?, ?, 'ACTIVE', ?, CURRENT_TIMESTAMP)";
 
         try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, data.getHostname());
             pstmt.setString(2, data.getIpAddress());
+            pstmt.setString(3, data.getLastMessage());
             pstmt.executeUpdate();
             System.out.println("Health updated in DB: " + data.getHostname());
 
@@ -118,7 +128,7 @@ public class HealthService {
         List<ComputerStatus> list = new ArrayList<>();
         if (conn == null) return list;
 
-        String sql = "SELECT c.hostname, c.ip_address, c.status, c.last_updated, " +
+        String sql = "SELECT c.hostname, c.ip_address, c.status, c.last_message, c.last_updated, " +
                      "l.cpu_usage, l.ram_usage, l.disk_usage " +
                      "FROM computers c " +
                      "LEFT JOIN (SELECT computer_id, cpu_usage, ram_usage, disk_usage FROM health_logs " +
@@ -136,7 +146,8 @@ public class HealthService {
                     rs.getDouble("cpu_usage"),
                     rs.getDouble("ram_usage"),
                     rs.getDouble("disk_usage"),
-                    rs.getString("last_updated")
+                    rs.getString("last_updated"),
+                    rs.getString("last_message")
                 ));
             }
         } catch (SQLException e) {
