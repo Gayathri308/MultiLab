@@ -1,7 +1,9 @@
 package com.multilab.client.network;
 
 import com.multilab.client.collector.MetricsCollector;
+import com.multilab.client.collector.EnhancedMetricsCollector;
 import com.multilab.common.model.HealthData;
+import com.multilab.common.model.EnhancedHealthData;
 import com.multilab.common.util.Constants;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
@@ -46,8 +48,15 @@ public class ClientConnection {
                 commandListener.start();
                 
                 while (running) {
-                    com.multilab.common.model.HealthData data = MetricsCollector.collect(Constants.SYSTEM_KEY);
+                    // Use enhanced metrics collection
+                    com.multilab.common.model.EnhancedHealthData data = EnhancedMetricsCollector.collectEnhanced(Constants.SYSTEM_KEY);
                     data.setLastMessage(currentStatusMessage);
+                    
+                    // Check if system is in critical state
+                    if (EnhancedMetricsCollector.isSystemCritical(data)) {
+                        currentStatusMessage = "System in critical state - High resource usage";
+                    }
+                    
                     out.writeObject(data);
                     out.flush();
                     out.reset();

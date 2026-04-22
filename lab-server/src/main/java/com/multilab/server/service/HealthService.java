@@ -1,7 +1,10 @@
 package com.multilab.server.service;
 
 import com.multilab.common.model.HealthData;
+import com.multilab.common.model.EnhancedHealthData;
 import com.multilab.common.model.ComputerStatus;
+import com.multilab.common.model.Alert;
+import com.multilab.common.util.ConfigLoader;
 import com.multilab.common.util.DBConnection;
 import java.sql.*;
 import java.util.ArrayList;
@@ -10,8 +13,11 @@ import java.util.List;
 public class HealthService {
     
     private Connection conn;
+    private AlertService alertService;
 
     public HealthService() {
+        this.alertService = null; // Will be set after initialization
+        
         // Ensure DB directory exists
         try {
             java.io.File dbDir = new java.io.File("db");
@@ -25,6 +31,10 @@ public class HealthService {
         } catch (SQLException e) {
             System.err.println("CRITICAL: Could not connect to database: " + e.getMessage());
         }
+    }
+    
+    public void setAlertService(AlertService alertService) {
+        this.alertService = alertService;
     }
 
     private void initDatabase() {
@@ -80,9 +90,95 @@ public class HealthService {
             int computerId = getComputerId(data.getHostname());
             if (computerId != -1) {
                 saveLog(computerId, data);
+                
+                // Check for alerts if enhanced data is provided
+                if (data instanceof EnhancedHealthData && alertService != null) {
+                    checkForAlerts((EnhancedHealthData) data, computerId);
+                } else {
+                    // Basic alert checking for regular health data
+                    checkBasicAlerts(data, computerId);
+                }
             }
         } catch (SQLException e) {
             System.err.println("Database update error: " + e.getMessage());
+        }
+    }
+    
+    private void checkForAlerts(EnhancedHealthData data, int computerId) {
+        double cpuThreshold = Double.parseDouble(ConfigLoader.getProperty("alert.cpu.threshold", "80.0"));
+        double ramThreshold = Double.parseDouble(ConfigLoader.getProperty("alert.ram.threshold", "85.0"));
+        double diskThreshold = Double.parseDouble(ConfigLoader.getProperty("alert.disk.threshold", "90.0"));
+        double networkThreshold = Double.parseDouble(ConfigLoader.getProperty("alert.network.latency.threshold", "1000.0"));
+        
+        // CPU Alert
+        if (data.getCpuUsage() > cpuThreshold) {
+            alertService.createAlert(data.getHostname(), computerId, Alert.AlertType.HIGH_CPU,
+                Alert.Severity.HIGH, "High CPU usage detected",
+                String.format("CPU usage is %.1f%% (threshold: %.1f%%)", data.getCpuUsage(), cpuThreshold));
+        }
+        
+        // RAM Alert
+        if (data.getRamUsage() > ramThreshold) {
+            alertService.createAlert(data.getHostname(), computerId, Alert.AlertType.HIGH_RAM,
+                Alert.Severity.HIGH, "High RAM usage detected",
+                String.format("RAM usage is %.1f%% (threshold: %.1f%%)", data.getRamUsage(), ramThreshold));
+        }
+        
+        // Disk Alert
+        if (data.getDiskUsage() > diskThreshold) {
+            alertService.createAlert(data.getHostname(), computerId, Alert.AlertType.HIGH_DISK,
+                Alert.Severity.CRITICAL, "High disk usage detected",
+                String.format("Disk usage is %.1f%% (threshold: %.1f%%)", data.getDiskUsage(), diskThreshold));
+        }
+        
+        // Network Alert
+        if (data.getNetworkLatency() > networkThreshold && data.getNetworkLatency() > 0) {
+            alertService.createAlert(data.getHostname(), computerId, Alert.AlertType.NETWORK_ISSUE,
+                Alert.Severity.MEDIUM, "High network latency detected",
+                String.format("Network latency is %.1fms (threshold: %.1fms)", data.getNetworkLatency(), networkThreshold));
+        }
+        
+        // Network Connectivity Alert
+        if (!data.isNetworkConnected()) {
+            alertService.createAlert(data.getHostname(), computerId, Alert.AlertType.NETWORK_ISSUE,
+                Alert.Severity.HIGH, "Network connectivity lost",
+                "System cannot reach external network");
+        }
+        
+        // Process Crash Alert
+        if (data.getCriticalProcesses() != null) {
+            for (String processInfo : data.getCriticalProcesses()) {
+                if (processInfo.contains(":STOPPED")) {
+                    String processName = processInfo.split(":")[0];
+                    alertService.createAlert(data.getHostname(), computerId, Alert.AlertType.PROCESS_CRASH,
+                        Alert.Severity.HIGH, "Critical process stopped",
+                        String.format("Critical process '%s' is not running", processName));
+                }
+            }
+        }
+    }
+    
+    private void checkBasicAlerts(HealthData data, int computerId) {
+        double cpuThreshold = Double.parseDouble(ConfigLoader.getProperty("alert.cpu.threshold", "80.0"));
+        double ramThreshold = Double.parseDouble(ConfigLoader.getProperty("alert.ram.threshold", "85.0"));
+        double diskThreshold = Double.parseDouble(ConfigLoader.getProperty("alert.disk.threshold", "90.0"));
+        
+        if (data.getCpuUsage() > cpuThreshold && alertService != null) {
+            alertService.createAlert(data.getHostname(), computerId, Alert.AlertType.HIGH_CPU,
+                Alert.Severity.HIGH, "High CPU usage detected",
+                String.format("CPU usage is %.1f%% (threshold: %.1f%%)", data.getCpuUsage(), cpuThreshold));
+        }
+        
+        if (data.getRamUsage() > ramThreshold && alertService != null) {
+            alertService.createAlert(data.getHostname(), computerId, Alert.AlertType.HIGH_RAM,
+                Alert.Severity.HIGH, "High RAM usage detected",
+                String.format("RAM usage is %.1f%% (threshold: %.1f%%)", data.getRamUsage(), ramThreshold));
+        }
+        
+        if (data.getDiskUsage() > diskThreshold && alertService != null) {
+            alertService.createAlert(data.getHostname(), computerId, Alert.AlertType.HIGH_DISK,
+                Alert.Severity.CRITICAL, "High disk usage detected",
+                String.format("Disk usage is %.1f%% (threshold: %.1f%%)", data.getDiskUsage(), diskThreshold));
         }
     }
 

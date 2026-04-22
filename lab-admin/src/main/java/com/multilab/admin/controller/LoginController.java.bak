@@ -1,0 +1,143 @@
+package com.multilab.admin.controller;
+
+import javafx.fxml.FXML;
+import javafx.scene.control.*;
+import javafx.scene.layout.VBox;
+import javafx.stage.Stage;
+import com.multilab.common.model.User;
+
+import java.net.Socket;
+import java.io.ObjectOutputStream;
+import java.io.ObjectInputStream;
+
+public class LoginController {
+    
+    @FXML private TextField usernameField;
+    @FXML private PasswordField passwordField;
+    @FXML private Button loginButton;
+    @FXML private Label statusLabel;
+    @FXML private VBox mainContainer;
+    @FXML private CheckBox rememberMeCheckBox;
+    @FXML private Hyperlink forgotPasswordLink;
+    
+    @FXML
+    public void initialize() {
+        // Set up event handlers
+        loginButton.setOnAction(e -> handleLogin());
+        
+        // Allow login with Enter key
+        passwordField.setOnAction(e -> handleLogin());
+        usernameField.setOnAction(e -> passwordField.requestFocus());
+        
+        // Load saved username if remember me was checked
+        loadSavedCredentials();
+    }
+    
+    @FXML
+    public void handleLogin() {
+        String username = usernameField.getText().trim();
+        String password = passwordField.getText();
+        
+        if (username.isEmpty() || password.isEmpty()) {
+            statusLabel.setText("Please enter username and password");
+            statusLabel.setStyle("-fx-text-fill: #dc3545;");
+            return;
+        }
+        
+        // Disable login button during authentication
+        loginButton.setDisable(true);
+        statusLabel.setText("Authenticating...");
+        statusLabel.setStyle("-fx-text-fill: #6c757d;");
+        
+        // Perform authentication in background thread
+        new Thread(() -> {
+            try {
+                // For now, use simple local authentication (admin/admin123)
+                // In production, this would connect to the server
+                boolean authenticated = false;
+                User user = null;
+                String token = null;
+                
+                if ("admin".equals(username) && "admin123".equals(password)) {
+                    authenticated = true;
+                    user = new User();
+                    user.setId(1);
+                    user.setUsername("admin");
+                    user.setEmail("admin@multilab.local");
+                    user.setRole(User.Role.ADMIN);
+                    user.setActive(true);
+                    token = "demo-token-" + System.currentTimeMillis();
+                }
+                
+                javafx.application.Platform.runLater(() -> {
+                    if (authenticated) {
+                        // Save credentials if remember me is checked
+                        if (rememberMeCheckBox.isSelected()) {
+                            saveCredentials(username);
+                        } else {
+                            clearSavedCredentials();
+                        }
+                        
+                        // Show dashboard
+                        com.multilab.admin.LoginApp.showDashboard(token, user);
+                    } else {
+                        statusLabel.setText("Invalid username or password");
+                        statusLabel.setStyle("-fx-text-fill: #dc3545;");
+                        loginButton.setDisable(false);
+                    }
+                });
+                
+            } catch (Exception e) {
+                javafx.application.Platform.runLater(() -> {
+                    statusLabel.setText("Authentication error: " + e.getMessage());
+                    statusLabel.setStyle("-fx-text-fill: #dc3545;");
+                    loginButton.setDisable(false);
+                });
+            }
+        }).start();
+    }
+    
+    @FXML
+    public void handleForgotPassword() {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle("Password Reset");
+        alert.setHeaderText("Password Reset");
+        alert.setContentText("Please contact your system administrator to reset your password.\n\n" +
+                           "Default admin credentials:\n" +
+                           "Username: admin\n" +
+                           "Password: admin123");
+        alert.showAndWait();
+    }
+    
+    private void saveCredentials(String username) {
+        try (java.io.PrintWriter writer = new java.io.PrintWriter(new java.io.FileWriter("login_credentials.txt"))) {
+            writer.println(username);
+        } catch (Exception e) {
+            System.err.println("Failed to save credentials: " + e.getMessage());
+        }
+    }
+    
+    private void loadSavedCredentials() {
+        try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.FileReader("login_credentials.txt"))) {
+            String savedUsername = reader.readLine();
+            if (savedUsername != null && !savedUsername.trim().isEmpty()) {
+                usernameField.setText(savedUsername.trim());
+                rememberMeCheckBox.setSelected(true);
+                passwordField.requestFocus();
+            }
+        } catch (Exception e) {
+            // No saved credentials or error reading file
+        }
+    }
+    
+    private void clearSavedCredentials() {
+        try {
+            java.io.File credentialsFile = new java.io.File("login_credentials.txt");
+            if (credentialsFile.exists()) {
+                credentialsFile.delete();
+            }
+        } catch (Exception e) {
+            System.err.println("Failed to clear saved credentials: " + e.getMessage());
+        }
+    }
+}

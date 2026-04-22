@@ -1,0 +1,275 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.chart.*?>
+
+<VBox xmlns="http://javafx.com/javafx/16" xmlns:fx="http://javafx.com/fxml/1" 
+      fx:controller="com.multilab.admin.controller.EnhancedMainController"
+      spacing="10" styleClass="main-container">
+    
+    <!-- Header Bar -->
+    <HBox spacing="10" alignment="CENTER_LEFT" styleClass="header-bar">
+        <padding>
+            <Insets top="10" right="20" bottom="10" left="20"/>
+        </padding>
+        
+        <Label text="MultiLab Dashboard" styleClass="dashboard-title"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        
+        <Label fx:id="userLabel" text="" styleClass="user-label"/>
+        <ToggleButton fx:id="themeToggle" text="Dark Mode" onAction="#toggleTheme"/>
+        <Button text="Logout" onAction="#handleLogout" styleClass="logout-button"/>
+    </HBox>
+    
+    <!-- Status Bar -->
+    <HBox spacing="10" alignment="CENTER_LEFT" styleClass="status-bar">
+        <padding>
+            <Insets top="5" right="20" bottom="5" left="20"/>
+        </padding>
+        
+        <Label fx:id="statusLabel" text="Loading..." styleClass="status-label"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Label fx:id="connectionStatusLabel" text="Connected" styleClass="connection-status"/>
+    </HBox>
+    
+    <!-- Tabbed Interface -->
+    <TabPane fx:id="mainTabPane" VBox.vgrow="ALWAYS" tabClosingPolicy="UNAVAILABLE">
+        
+        <!-- Systems Tab -->
+        <Tab text="Systems" closable="false">
+            <VBox spacing="10" styleClass="tab-content">
+                <padding>
+                    <Insets top="10" right="10" bottom="10" left="10"/>
+                </padding>
+                
+                <!-- Quick Actions -->
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <Button text="Refresh" onAction="#quickRefresh" styleClass="quick-action-btn"/>
+                    <Button text="Status" onAction="#quickStatus" styleClass="quick-action-btn"/>
+                    <Button text="Send File" onAction="#quickSendFile" styleClass="quick-action-btn"/>
+                    <Button text="Deploy" onAction="#quickDeploySoftware" styleClass="quick-action-btn"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <TextField fx:id="commandField" promptText="Enter command..." HBox.hgrow="ALWAYS"/>
+                    <Button text="Execute" onAction="#broadcastCommand" styleClass="execute-btn"/>
+                </HBox>
+                
+                <!-- Systems Table -->
+                <TableView fx:id="pcTable" VBox.vgrow="ALWAYS">
+                    <columns>
+                        <TableColumn fx:id="colHostname" text="Hostname" prefWidth="150"/>
+                        <TableColumn fx:id="colIp" text="IP Address" prefWidth="120"/>
+                        <TableColumn fx:id="colStatus" text="Status" prefWidth="100"/>
+                        <TableColumn fx:id="colCpu" text="CPU %" prefWidth="80"/>
+                        <TableColumn fx:id="colRam" text="RAM %" prefWidth="80"/>
+                        <TableColumn fx:id="colDisk" text="Disk %" prefWidth="80"/>
+                        <TableColumn fx:id="colLatency" text="Latency" prefWidth="80"/>
+                        <TableColumn fx:id="colProcesses" text="Processes" prefWidth="80"/>
+                        <TableColumn fx:id="colLastMessage" text="Last Message" prefWidth="200"/>
+                        <TableColumn fx:id="colLastUpdated" text="Last Updated" prefWidth="150"/>
+                    </columns>
+                </TableView>
+            </VBox>
+        </Tab>
+        
+        <!-- Alerts Tab -->
+        <Tab text="Alerts" closable="false">
+            <VBox spacing="10" styleClass="tab-content">
+                <padding>
+                    <Insets top="10" right="10" bottom="10" left="10"/>
+                </padding>
+                
+                <!-- Alert Controls -->
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <Button text="Refresh Alerts" onAction="#refreshAlerts" styleClass="quick-action-btn"/>
+                    <Button text="Mark All Resolved" onAction="#markAllAlertsResolved" styleClass="quick-action-btn"/>
+                    <Button text="Export Alerts" onAction="#exportAlerts" styleClass="quick-action-btn"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <ComboBox fx:id="alertSeverityFilter" promptText="Filter by Severity"/>
+                    <ComboBox fx:id="alertTypeFilter" promptText="Filter by Type"/>
+                </HBox>
+                
+                <!-- Alert Summary -->
+                <HBox spacing="20" alignment="CENTER_LEFT" styleClass="alert-summary">
+                    <Label text="Critical: " styleClass="alert-count-critical"/>
+                    <Label fx:id="criticalCount" text="0" styleClass="alert-count-critical"/>
+                    <Label text="High: " styleClass="alert-count-high"/>
+                    <Label fx:id="highCount" text="0" styleClass="alert-count-high"/>
+                    <Label text="Medium: " styleClass="alert-count-medium"/>
+                    <Label fx:id="mediumCount" text="0" styleClass="alert-count-medium"/>
+                    <Label text="Low: " styleClass="alert-count-low"/>
+                    <Label fx:id="lowCount" text="0" styleClass="alert-count-low"/>
+                </HBox>
+                
+                <!-- Alerts Table -->
+                <TableView fx:id="alertsTable" VBox.vgrow="ALWAYS">
+                    <columns>
+                        <TableColumn fx:id="colAlertTime" text="Time" prefWidth="150"/>
+                        <TableColumn fx:id="colAlertHostname" text="Computer" prefWidth="120"/>
+                        <TableColumn fx:id="colAlertType" text="Type" prefWidth="120"/>
+                        <TableColumn fx:id="colAlertSeverity" text="Severity" prefWidth="100"/>
+                        <TableColumn fx:id="colAlertMessage" text="Message" prefWidth="300"/>
+                        <TableColumn fx:id="colAlertDetails" text="Details" prefWidth="200"/>
+                        <TableColumn fx:id="colAlertStatus" text="Status" prefWidth="100"/>
+                        <TableColumn fx:id="colAlertActions" text="Actions" prefWidth="100"/>
+                    </columns>
+                </TableView>
+            </VBox>
+        </Tab>
+        
+        <!-- Analytics Tab -->
+        <Tab text="Analytics" closable="false">
+            <VBox spacing="10" styleClass="tab-content">
+                <padding>
+                    <Insets top="10" right="10" bottom="10" left="10"/>
+                </padding>
+                
+                <!-- Analytics Controls -->
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <ComboBox fx:id="timeRangeCombo" promptText="Time Range"/>
+                    <ComboBox fx:id="metricCombo" promptText="Select Metric"/>
+                    <Button text="Update Charts" onAction="#updateCharts" styleClass="quick-action-btn"/>
+                    <Button text="Export Report" onAction="#exportReport" styleClass="quick-action-btn"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                </HBox>
+                
+                <!-- Charts Container -->
+                <ScrollPane VBox.vgrow="ALWAYS">
+                    <VBox spacing="20">
+                        <HBox spacing="20">
+                            <!-- Performance Trend Chart -->
+                            <VBox spacing="5" HBox.hgrow="ALWAYS">
+                                <Label text="Performance Trends" styleClass="chart-title"/>
+                                <LineChart fx:id="performanceChart" HBox.hgrow="ALWAYS" prefHeight="300">
+                                    <xAxis>
+                                        <CategoryAxis label="Time"/>
+                                    </xAxis>
+                                    <yAxis>
+                                        <NumberAxis label="Usage (%)"/>
+                                    </yAxis>
+                                </LineChart>
+                            </VBox>
+                        </HBox>
+                        
+                        <HBox spacing="20">
+                            <!-- System Status Pie Chart -->
+                            <VBox spacing="5" HBox.hgrow="ALWAYS">
+                                <Label text="System Status Distribution" styleClass="chart-title"/>
+                                <PieChart fx:id="statusPieChart" HBox.hgrow="ALWAYS" prefHeight="250"/>
+                            </VBox>
+                            
+                            <!-- Alert Severity Chart -->
+                            <VBox spacing="5" HBox.hgrow="ALWAYS">
+                                <Label text="Alert Severity Distribution" styleClass="chart-title"/>
+                                <PieChart fx:id="alertPieChart" HBox.hgrow="ALWAYS" prefHeight="250"/>
+                            </VBox>
+                        </HBox>
+                        
+                        <!-- Statistics Grid -->
+                        <GridPane hgap="20" vgap="10">
+                            <Label text="Total Systems:" GridPane.rowIndex="0" GridPane.columnIndex="0" styleClass="stat-label"/>
+                            <Label fx:id="totalSystemsLabel" text="0" GridPane.rowIndex="0" GridPane.columnIndex="1" styleClass="stat-value"/>
+                            
+                            <Label text="Active Systems:" GridPane.rowIndex="0" GridPane.columnIndex="2" styleClass="stat-label"/>
+                            <Label fx:id="activeSystemsLabel" text="0" GridPane.rowIndex="0" GridPane.columnIndex="3" styleClass="stat-value"/>
+                            
+                            <Label text="Down Systems:" GridPane.rowIndex="1" GridPane.columnIndex="0" styleClass="stat-label"/>
+                            <Label fx:id="downSystemsLabel" text="0" GridPane.rowIndex="1" GridPane.columnIndex="1" styleClass="stat-value"/>
+                            
+                            <Label text="Avg CPU Usage:" GridPane.rowIndex="1" GridPane.columnIndex="2" styleClass="stat-label"/>
+                            <Label fx:id="avgCpuLabel" text="0%" GridPane.rowIndex="1" GridPane.columnIndex="3" styleClass="stat-value"/>
+                            
+                            <Label text="Avg RAM Usage:" GridPane.rowIndex="2" GridPane.columnIndex="0" styleClass="stat-label"/>
+                            <Label fx:id="avgRamLabel" text="0%" GridPane.rowIndex="2" GridPane.columnIndex="1" styleClass="stat-value"/>
+                            
+                            <Label text="Total Alerts:" GridPane.rowIndex="2" GridPane.columnIndex="2" styleClass="stat-label"/>
+                            <Label fx:id="totalAlertsLabel" text="0" GridPane.rowIndex="2" GridPane.columnIndex="3" styleClass="stat-value"/>
+                        </GridPane>
+                    </VBox>
+                </ScrollPane>
+            </VBox>
+        </Tab>
+        
+        <!-- Users Tab -->
+        <Tab text="Users" closable="false">
+            <VBox spacing="10" styleClass="tab-content">
+                <padding>
+                    <Insets top="10" right="10" bottom="10" left="10"/>
+                </padding>
+                
+                <!-- User Controls -->
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <Button text="Refresh Users" onAction="#refreshUsers" styleClass="quick-action-btn"/>
+                    <Button text="Add User" onAction="#addUser" styleClass="quick-action-btn"/>
+                    <Button text="Edit User" onAction="#editUser" styleClass="quick-action-btn"/>
+                    <Button text="Deactivate User" onAction="#deactivateUser" styleClass="quick-action-btn"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                </HBox>
+                
+                <!-- Users Table -->
+                <TableView fx:id="usersTable" VBox.vgrow="ALWAYS">
+                    <columns>
+                        <TableColumn fx:id="colUserUsername" text="Username" prefWidth="150"/>
+                        <TableColumn fx:id="colUserEmail" text="Email" prefWidth="200"/>
+                        <TableColumn fx:id="colUserRole" text="Role" prefWidth="100"/>
+                        <TableColumn fx:id="colUserStatus" text="Status" prefWidth="100"/>
+                        <TableColumn fx:id="colUserCreated" text="Created" prefWidth="150"/>
+                        <TableColumn fx:id="colUserLastLogin" text="Last Login" prefWidth="150"/>
+                    </columns>
+                </TableView>
+            </VBox>
+        </Tab>
+        
+        <!-- Audit Tab -->
+        <Tab text="Audit Logs" closable="false">
+            <VBox spacing="10" styleClass="tab-content">
+                <padding>
+                    <Insets top="10" right="10" bottom="10" left="10"/>
+                </padding>
+                
+                <!-- Audit Controls -->
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <Button text="Refresh Logs" onAction="#refreshAuditLogs" styleClass="quick-action-btn"/>
+                    <Button text="Export Logs" onAction="#exportAuditLogs" styleClass="quick-action-btn"/>
+                    <ComboBox fx:id="auditActionFilter" promptText="Filter by Action"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                </HBox>
+                
+                <!-- Audit Logs Table -->
+                <TableView fx:id="auditTable" VBox.vgrow="ALWAYS">
+                    <columns>
+                        <TableColumn fx:id="colAuditTime" text="Time" prefWidth="150"/>
+                        <TableColumn fx:id="colAuditUser" text="User" prefWidth="120"/>
+                        <TableColumn fx:id="colAuditAction" text="Action" prefWidth="150"/>
+                        <TableColumn fx:id="colAuditTarget" text="Target" prefWidth="150"/>
+                        <TableColumn fx:id="colAuditDetails" text="Details" prefWidth="300"/>
+                        <TableColumn fx:id="colAuditIP" text="IP Address" prefWidth="120"/>
+                    </columns>
+                </TableView>
+            </VBox>
+        </Tab>
+        
+        <!-- AI Assistant Tab -->
+        <Tab text="AI Assistant" closable="false">
+            <VBox spacing="10" styleClass="tab-content">
+                <padding>
+                    <Insets top="10" right="10" bottom="10" left="10"/>
+                </padding>
+                
+                <!-- Chat Interface -->
+                <ScrollPane fx:id="chatScrollPane" fitToWidth="true" VBox.vgrow="ALWAYS">
+                    <VBox fx:id="chatHistoryBox" spacing="10" styleClass="chat-history"/>
+                </ScrollPane>
+                
+                <!-- Chat Input -->
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <TextField fx:id="chatInputField" promptText="Ask AI assistant..." HBox.hgrow="ALWAYS"/>
+                    <Button text="Send" onAction="#handleChatMessage" styleClass="send-btn"/>
+                </HBox>
+            </VBox>
+        </Tab>
+        
+    </TabPane>
+    
+</VBox>

@@ -1,0 +1,765 @@
+package com.multilab.admin.controller;
+
+import com.multilab.admin.model.ComputerModel;
+import com.multilab.common.model.Alert;
+import com.multilab.common.model.User;
+import com.multilab.common.util.Constants;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.fxml.FXML;
+import javafx.scene.control.*;
+import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.layout.VBox;
+import javafx.scene.chart.LineChart;
+import javafx.scene.chart.NumberAxis;
+import javafx.scene.chart.XYChart;
+import javafx.scene.chart.PieChart;
+import java.sql.*;
+import java.util.Timer;
+import java.util.TimerTask;
+import javafx.application.Platform;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.URI;
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.List;
+import java.util.ArrayList;
+import java.util.Map;
+
+public class EnhancedMainController {
+    private static final Pattern EXECUTE_COMMAND_PATTERN =
+            Pattern.compile("^(?:run|execute|broadcast)\\s+command\\s*[:\\-]?\\s*(.+)$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern RISKY_COMMAND_PATTERN =
+            Pattern.compile(".*\\b(shutdown|restart|reboot|format|del\\s+/f|rm\\s+-rf|poweroff)\\b.*", Pattern.CASE_INSENSITIVE);
+
+    // System Tab Components
+    @FXML private TableView<ComputerModel> pcTable;
+    @FXML private TableColumn<ComputerModel, String> colHostname;
+    @FXML private TableColumn<ComputerModel, String> colIp;
+    @FXML private TableColumn<ComputerModel, String> colStatus;
+    @FXML private TableColumn<ComputerModel, Double> colCpu;
+    @FXML private TableColumn<ComputerModel, Double> colRam;
+    @FXML private TableColumn<ComputerModel, Double> colDisk;
+    @FXML private TableColumn<ComputerModel, Double> colLatency;
+    @FXML private TableColumn<ComputerModel, Integer> colProcesses;
+    @FXML private TableColumn<ComputerModel, String> colLastMessage;
+    @FXML private TableColumn<ComputerModel, String> colLastUpdated;
+    @FXML private TextField commandField;
+
+    // Alerts Tab Components
+    @FXML private TableView<Alert> alertsTable;
+    @FXML private TableColumn<Alert, String> colAlertTime;
+    @FXML private TableColumn<Alert, String> colAlertHostname;
+    @FXML private TableColumn<Alert, String> colAlertType;
+    @FXML private TableColumn<Alert, String> colAlertSeverity;
+    @FXML private TableColumn<Alert, String> colAlertMessage;
+    @FXML private TableColumn<Alert, String> colAlertDetails;
+    @FXML private TableColumn<Alert, String> colAlertStatus;
+    @FXML private TableColumn<Alert, String> colAlertActions;
+    @FXML private Label criticalCount, highCount, mediumCount, lowCount;
+    @FXML private ComboBox<String> alertSeverityFilter, alertTypeFilter;
+
+    // Analytics Tab Components
+    @FXML private LineChart<String, Number> performanceChart;
+    @FXML private PieChart statusPieChart, alertPieChart;
+    @FXML private ComboBox<String> timeRangeCombo, metricCombo;
+    @FXML private Label totalSystemsLabel, activeSystemsLabel, downSystemsLabel;
+    @FXML private Label avgCpuLabel, avgRamLabel, totalAlertsLabel;
+
+    // Users Tab Components
+    @FXML private TableView<User> usersTable;
+    @FXML private TableColumn<User, String> colUserUsername;
+    @FXML private TableColumn<User, String> colUserEmail;
+    @FXML private TableColumn<User, String> colUserRole;
+    @FXML private TableColumn<User, String> colUserStatus;
+    @FXML private TableColumn<User, String> colUserCreated;
+    @FXML private TableColumn<User, String> colUserLastLogin;
+
+    // Audit Tab Components
+    @FXML private TableView<?> auditTable;
+    @FXML private TableColumn<?, ?> colAuditTime, colAuditUser, colAuditAction, colAuditTarget, colAuditDetails, colAuditIP;
+    @FXML private ComboBox<String> auditActionFilter;
+
+    // Common Components
+    @FXML private TabPane mainTabPane;
+    @FXML private Label statusLabel, userLabel, connectionStatusLabel;
+    @FXML private ToggleButton themeToggle;
+    @FXML private VBox chatHistoryBox;
+    @FXML private TextField chatInputField;
+    @FXML private ScrollPane chatScrollPane;
+
+    private ObservableList<ComputerModel> computerList = FXCollections.observableArrayList();
+    private ObservableList<Alert> alertsList = FXCollections.observableArrayList();
+    private ObservableList<User> usersList = FXCollections.observableArrayList();
+    
+    private String authToken;
+    private User currentUser;
+    private Timer refreshTimer;
+
+    public void setAuthToken(String token) {
+        this.authToken = token;
+    }
+
+    public void setCurrentUser(User user) {
+        this.currentUser = user;
+        if (userLabel != null) {
+            userLabel.setText(user.getUsername() + " (" + user.getRole() + ")");
+        }
+    }
+
+    public void initialize() {
+        initializeSystemTab();
+        initializeAlertsTab();
+        initializeAnalyticsTab();
+        initializeUsersTab();
+        initializeAuditTab();
+        initializeChatTab();
+        
+        // Start auto-refresh
+        startAutoRefresh();
+        
+        // Load initial data
+        refreshAllData();
+    }
+
+    private void initializeSystemTab() {
+        // Map table columns
+        colHostname.setCellValueFactory(new PropertyValueFactory<>("hostname"));
+        colIp.setCellValueFactory(new PropertyValueFactory<>("ipAddress"));
+        colStatus.setCellValueFactory(new PropertyValueFactory<>("status"));
+        colCpu.setCellValueFactory(new PropertyValueFactory<>("cpuUsage"));
+        colRam.setCellValueFactory(new PropertyValueFactory<>("ramUsage"));
+        colDisk.setCellValueFactory(new PropertyValueFactory<>("diskUsage"));
+        colLatency.setCellValueFactory(new PropertyValueFactory<>("networkLatency"));
+        colProcesses.setCellValueFactory(new PropertyValueFactory<>("processCount"));
+        colLastMessage.setCellValueFactory(new PropertyValueFactory<>("lastMessage"));
+        colLastUpdated.setCellValueFactory(new PropertyValueFactory<>("lastUpdated"));
+
+        pcTable.setItems(computerList);
+
+        // Format columns
+        formatStatusColumn(colStatus);
+        formatPercentageColumn(colCpu);
+        formatPercentageColumn(colRam);
+        formatPercentageColumn(colDisk);
+        formatLatencyColumn(colLatency);
+    }
+
+    private void initializeAlertsTab() {
+        // Map alert table columns
+        colAlertTime.setCellValueFactory(new PropertyValueFactory<>("formattedCreatedAt"));
+        colAlertHostname.setCellValueFactory(new PropertyValueFactory<>("hostname"));
+        colAlertType.setCellValueFactory(new PropertyValueFactory<>("alertType"));
+        colAlertSeverity.setCellValueFactory(new PropertyValueFactory<>("severity"));
+        colAlertMessage.setCellValueFactory(new PropertyValueFactory<>("message"));
+        colAlertDetails.setCellValueFactory(new PropertyValueFactory<>("details"));
+        colAlertStatus.setCellValueFactory(new PropertyValueFactory<>("resolvedStatus"));
+        
+        // Add actions column
+        colAlertActions.setCellFactory(col -> new TableCell<Alert, String>() {
+            private final Button resolveButton = new Button("Resolve");
+            
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty) {
+                    setGraphic(null);
+                } else {
+                    Alert alert = getTableView().getItems().get(getIndex());
+                    if (!alert.isResolved()) {
+                        setGraphic(resolveButton);
+                        resolveButton.setOnAction(e -> resolveAlert(alert));
+                    } else {
+                        setGraphic(null);
+                    }
+                }
+            }
+        });
+
+        alertsTable.setItems(alertsList);
+        
+        // Setup filters
+        setupAlertFilters();
+    }
+
+    private void initializeAnalyticsTab() {
+        // Setup time range combo
+        timeRangeCombo.getItems().addAll("Last Hour", "Last 6 Hours", "Last 24 Hours", "Last Week");
+        timeRangeCombo.setValue("Last 24 Hours");
+        
+        // Setup metric combo
+        metricCombo.getItems().addAll("CPU Usage", "RAM Usage", "Disk Usage", "Network Latency");
+        metricCombo.setValue("CPU Usage");
+    }
+
+    private void initializeUsersTab() {
+        // Map user table columns
+        colUserUsername.setCellValueFactory(new PropertyValueFactory<>("username"));
+        colUserEmail.setCellValueFactory(new PropertyValueFactory<>("email"));
+        colUserRole.setCellValueFactory(new PropertyValueFactory<>("role"));
+        colUserStatus.setCellValueFactory(new PropertyValueFactory<>("activeStatus"));
+        colUserCreated.setCellValueFactory(new PropertyValueFactory<>("formattedCreatedAt"));
+        colUserLastLogin.setCellValueFactory(new PropertyValueFactory<>("formattedLastLogin"));
+
+        usersTable.setItems(usersList);
+    }
+
+    private void initializeAuditTab() {
+        // Setup audit action filter
+        auditActionFilter.getItems().addAll("All", "LOGIN", "LOGOUT", "EXECUTE_COMMAND", "SEND_FILE", "DEPLOY_SOFTWARE");
+        auditActionFilter.setValue("All");
+    }
+
+    private void initializeChatTab() {
+        addBotMessage("Hello " + (currentUser != null ? currentUser.getUsername() : "Admin") + "! I am your MultiLab AI Assistant. How can I help you today?");
+    }
+
+    private void formatStatusColumn(TableColumn<ComputerModel, String> column) {
+        column.setCellFactory(col -> new TableCell<ComputerModel, String>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setStyle("");
+                } else {
+                    setText(item);
+                    switch (item.toUpperCase()) {
+                        case "ACTIVE":
+                            setStyle("-fx-text-fill: #28a745; -fx-font-weight: bold;");
+                            break;
+                        case "DOWN":
+                            setStyle("-fx-text-fill: #dc3545; -fx-font-weight: bold;");
+                            break;
+                        case "CRITICAL":
+                            setStyle("-fx-text-fill: #dc3545; -fx-font-weight: bold;");
+                            break;
+                        case "WARNING":
+                            setStyle("-fx-text-fill: #ffc107; -fx-font-weight: bold;");
+                            break;
+                        default:
+                            setStyle("-fx-text-fill: #6c757d;");
+                    }
+                }
+            }
+        });
+    }
+
+    private void formatPercentageColumn(TableColumn<ComputerModel, Double> column) {
+        column.setCellFactory(col -> new TableCell<ComputerModel, Double>() {
+            @Override
+            protected void updateItem(Double item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                } else {
+                    setText(String.format("%.1f%%", item));
+                }
+            }
+        });
+    }
+
+    private void formatLatencyColumn(TableColumn<ComputerModel, Double> column) {
+        column.setCellFactory(col -> new TableCell<ComputerModel, Double>() {
+            @Override
+            protected void updateItem(Double item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null || item < 0) {
+                    setText("N/A");
+                } else {
+                    setText(String.format("%.1fms", item));
+                }
+            }
+        });
+    }
+
+    private void startAutoRefresh() {
+        refreshTimer = new Timer(true);
+        refreshTimer.scheduleAtFixedRate(new TimerTask() {
+            @Override
+            public void run() {
+                Platform.runLater(() -> refreshAllData());
+            }
+        }, 0, 5000); // Refresh every 5 seconds
+    }
+
+    private void refreshAllData() {
+        refreshData();
+        refreshAlerts();
+        updateAnalytics();
+    }
+
+    @FXML
+    public void refreshData() {
+        new Thread(() -> {
+            try (java.net.Socket socket = new java.net.Socket(Constants.SERVER_IP, Constants.CONTROL_PORT);
+                 java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(socket.getOutputStream());
+                 java.io.ObjectInputStream in = new java.io.ObjectInputStream(socket.getInputStream())) {
+                
+                com.multilab.common.model.AdminRequest request = new com.multilab.common.model.AdminRequest(
+                        com.multilab.common.model.AdminRequest.RequestType.GET_DATA, null, null);
+                
+                out.writeObject(request);
+                out.flush();
+
+                Object response = in.readObject();
+                if (response instanceof java.util.List) {
+                    java.util.List<com.multilab.common.model.ComputerStatus> stats = (java.util.List<com.multilab.common.model.ComputerStatus>) response;
+                    
+                    java.util.List<ComputerModel> tempNodes = new java.util.ArrayList<>();
+                    for (com.multilab.common.model.ComputerStatus s : stats) {
+                        tempNodes.add(new ComputerModel(
+                                s.getHostname(),
+                                s.getIpAddress(),
+                                s.getStatus(),
+                                s.getCpuUsage(),
+                                s.getRamUsage(),
+                                s.getDiskUsage(),
+                                s.getLastUpdated(),
+                                s.getLastMessage()
+                        ));
+                    }
+                    
+                    javafx.application.Platform.runLater(() -> {
+                        computerList.clear();
+                        computerList.addAll(tempNodes);
+                        statusLabel.setText("Last sync: " + computerList.size() + " computers (Live from Server)");
+                        connectionStatusLabel.setText("Connected");
+                        connectionStatusLabel.setStyle("-fx-text-fill: #28a745;");
+                    });
+                }
+            } catch (Exception e) {
+                javafx.application.Platform.runLater(() -> {
+                    statusLabel.setText("Status: Server Unreachable (" + e.getMessage() + ")");
+                    connectionStatusLabel.setText("Disconnected");
+                    connectionStatusLabel.setStyle("-fx-text-fill: #dc3545;");
+                });
+            }
+        }).start();
+    }
+
+    @FXML
+    public void refreshAlerts() {
+        new Thread(() -> {
+            try (java.net.Socket socket = new java.net.Socket(Constants.SERVER_IP, Constants.CONTROL_PORT);
+                 java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(socket.getOutputStream());
+                 java.io.ObjectInputStream in = new java.io.ObjectInputStream(socket.getInputStream())) {
+                
+                com.multilab.common.model.AdminRequest request = new com.multilab.common.model.AdminRequest(
+                        com.multilab.common.model.AdminRequest.RequestType.GET_ALERTS, null, null);
+                
+                out.writeObject(request);
+                out.flush();
+
+                Object response = in.readObject();
+                if (response instanceof java.util.List) {
+                    java.util.List<Alert> alerts = (java.util.List<Alert>) response;
+                    
+                    javafx.application.Platform.runLater(() -> {
+                        alertsList.clear();
+                        alertsList.addAll(alerts);
+                        updateAlertCounts();
+                    });
+                }
+            } catch (Exception e) {
+                System.err.println("Failed to refresh alerts: " + e.getMessage());
+            }
+        }).start();
+    }
+
+    private void updateAlertCounts() {
+        long critical = alertsList.stream().filter(a -> a.getSeverity() == Alert.Severity.CRITICAL && !a.isResolved()).count();
+        long high = alertsList.stream().filter(a -> a.getSeverity() == Alert.Severity.HIGH && !a.isResolved()).count();
+        long medium = alertsList.stream().filter(a -> a.getSeverity() == Alert.Severity.MEDIUM && !a.isResolved()).count();
+        long low = alertsList.stream().filter(a -> a.getSeverity() == Alert.Severity.LOW && !a.isResolved()).count();
+        
+        criticalCount.setText(String.valueOf(critical));
+        highCount.setText(String.valueOf(high));
+        mediumCount.setText(String.valueOf(medium));
+        lowCount.setText(String.valueOf(low));
+    }
+
+    @FXML
+    public void updateAnalytics() {
+        new Thread(() -> {
+            try (java.net.Socket socket = new java.net.Socket(Constants.SERVER_IP, Constants.CONTROL_PORT);
+                 java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(socket.getOutputStream());
+                 java.io.ObjectInputStream in = new java.io.ObjectInputStream(socket.getInputStream())) {
+                
+                com.multilab.common.model.AdminRequest request = new com.multilab.common.model.AdminRequest(
+                        com.multilab.common.model.AdminRequest.RequestType.GET_ANALYTICS, null, null);
+                
+                out.writeObject(request);
+                out.flush();
+
+                Object response = in.readObject();
+                if (response instanceof Map) {
+                    Map<String, Object> analytics = (Map<String, Object>) response;
+                    
+                    javafx.application.Platform.runLater(() -> {
+                        updateAnalyticsDisplay(analytics);
+                    });
+                }
+            } catch (Exception e) {
+                System.err.println("Failed to update analytics: " + e.getMessage());
+            }
+        }).start();
+    }
+
+    private void updateAnalyticsDisplay(Map<String, Object> analytics) {
+        // Update statistics labels
+        totalSystemsLabel.setText(String.valueOf(analytics.get("totalSystems")));
+        activeSystemsLabel.setText(String.valueOf(analytics.get("activeSystems")));
+        downSystemsLabel.setText(String.valueOf(analytics.get("downSystems")));
+        totalAlertsLabel.setText(String.valueOf(analytics.get("activeAlerts")));
+        
+        if (analytics.containsKey("avgCpuUsage")) {
+            avgCpuLabel.setText(String.format("%.1f%%", (Double) analytics.get("avgCpuUsage")));
+        }
+        if (analytics.containsKey("avgRamUsage")) {
+            avgRamLabel.setText(String.format("%.1f%%", (Double) analytics.get("avgRamUsage")));
+        }
+        
+        // Update pie charts
+        updateStatusPieChart(analytics);
+    }
+
+    private void updateStatusPieChart(Map<String, Object> analytics) {
+        ObservableList<PieChart.Data> statusData = FXCollections.observableArrayList(
+            new PieChart.Data("Active", (Integer) analytics.get("activeSystems")),
+            new PieChart.Data("Down", (Integer) analytics.get("downSystems"))
+        );
+        
+        statusPieChart.setData(statusData);
+    }
+
+    @FXML
+    public void broadcastCommand() {
+        String commandInput = commandField.getText();
+        if (commandInput == null || commandInput.isEmpty()) {
+            statusLabel.setText("Please enter a command.");
+            return;
+        }
+        
+        final String command = commandInput.trim();
+        String targetHostname = showTargetSelector("Execute Command");
+        
+        if ("CANCELLED".equals(targetHostname)) return;
+        
+        new Thread(() -> {
+            try (java.net.Socket socket = new java.net.Socket(Constants.SERVER_IP, Constants.CONTROL_PORT);
+                 java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(socket.getOutputStream())) {
+                
+                com.multilab.common.model.AdminRequest request = new com.multilab.common.model.AdminRequest(
+                        com.multilab.common.model.AdminRequest.RequestType.COMMAND, targetHostname, command);
+                
+                out.writeObject(request);
+                out.flush();
+                
+                javafx.application.Platform.runLater(() -> {
+                    String logMsg = (targetHostname != null) ? "Sent to " + targetHostname : "Broadcasted";
+                    statusLabel.setText(logMsg + ": " + command);
+                    commandField.clear();
+                });
+            } catch (Exception e) {
+                javafx.application.Platform.runLater(() -> 
+                    statusLabel.setText("Operation Failed: " + e.getMessage()));
+            }
+        }).start();
+    }
+
+    private String showTargetSelector(String title) {
+        java.util.List<String> options = new java.util.ArrayList<>();
+        options.add("EVERYONE (Broadcast)");
+        for (ComputerModel m : computerList) {
+            options.add(m.getHostname());
+        }
+
+        javafx.scene.control.ChoiceDialog<String> dialog = new javafx.scene.control.ChoiceDialog<>("EVERYONE (Broadcast)", options);
+        dialog.initOwner(mainTabPane.getScene().getWindow());
+        dialog.setTitle(title);
+        dialog.setHeaderText("Choose target system(s)");
+        dialog.setContentText("Select Computer:");
+
+        java.util.Optional<String> result = dialog.showAndWait();
+        
+        if (result.isPresent()) {
+            String selected = result.get();
+            return selected.equals("EVERYONE (Broadcast)") ? null : selected;
+        }
+        return "CANCELLED";
+    }
+
+    private void resolveAlert(Alert alert) {
+        new Thread(() -> {
+            try (java.net.Socket socket = new java.net.Socket(Constants.SERVER_IP, Constants.CONTROL_PORT);
+                 java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(socket.getOutputStream())) {
+                
+                com.multilab.common.model.AdminRequest request = new com.multilab.common.model.AdminRequest(
+                        com.multilab.common.model.AdminRequest.RequestType.RESOLVE_ALERT, null, alert.getId());
+                
+                out.writeObject(request);
+                out.flush();
+                
+                javafx.application.Platform.runLater(() -> {
+                    statusLabel.setText("Alert resolved: " + alert.getId());
+                    refreshAlerts();
+                });
+            } catch (Exception e) {
+                javafx.application.Platform.runLater(() -> 
+                    statusLabel.setText("Failed to resolve alert: " + e.getMessage()));
+            }
+        }).start();
+    }
+
+    @FXML
+    public void toggleTheme() {
+        if (themeToggle.isSelected()) {
+            mainTabPane.getScene().getRoot().getStyleClass().add("dark-mode");
+            themeToggle.setText("Light Mode");
+        } else {
+            mainTabPane.getScene().getRoot().getStyleClass().remove("dark-mode");
+            themeToggle.setText("Dark Mode");
+        }
+    }
+
+    @FXML
+    public void handleLogout() {
+        if (refreshTimer != null) {
+            refreshTimer.cancel();
+        }
+        LoginApp.logout();
+    }
+
+    // Quick action methods
+    @FXML public void quickRefresh() { refreshData(); }
+    @FXML public void quickStatus() { showAlertSummary(); }
+    @FXML public void quickSendFile() { /* Implement file sending */ }
+    @FXML public void quickDeploySoftware() { /* Implement software deployment */ }
+    @FXML public void refreshAlerts() { refreshAlerts(); }
+    @FXML public void markAllAlertsResolved() { /* Implement bulk resolve */ }
+    @FXML public void exportAlerts() { /* Implement export */ }
+    @FXML public void refreshUsers() { /* Implement users refresh */ }
+    @FXML public void addUser() { /* Implement add user */ }
+    @FXML public void editUser() { /* Implement edit user */ }
+    @FXML public void deactivateUser() { /* Implement deactivate user */ }
+    @FXML public void refreshAuditLogs() { /* Implement audit refresh */ }
+    @FXML public void exportAuditLogs() { /* Implement audit export */ }
+    @FXML public void updateCharts() { updateAnalytics(); }
+    @FXML public void exportReport() { /* Implement report export */ }
+
+    private void showAlertSummary() {
+        int total = computerList.size();
+        long active = computerList.stream().filter(c -> "ACTIVE".equalsIgnoreCase(c.getStatus())).count();
+        long down = total - active;
+
+        StringBuilder summary = new StringBuilder();
+        summary.append("Live Lab Summary:\n");
+        summary.append("- Total systems: ").append(total).append("\n");
+        summary.append("- Active: ").append(active).append("\n");
+        summary.append("- Down/Inactive: ").append(down);
+
+        if (total > 0) {
+            double avgCpu = computerList.stream().mapToDouble(ComputerModel::getCpuUsage).average().orElse(0.0);
+            double avgRam = computerList.stream().mapToDouble(ComputerModel::getRamUsage).average().orElse(0.0);
+            double avgDisk = computerList.stream().mapToDouble(ComputerModel::getDiskUsage).average().orElse(0.0);
+            summary.append("\n- Avg CPU: ").append(String.format("%.1f%%", avgCpu));
+            summary.append("\n- Avg RAM: ").append(String.format("%.1f%%", avgRam));
+            summary.append("\n- Avg Disk: ").append(String.format("%.1f%%", avgDisk));
+        }
+
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle("System Status Summary");
+        alert.setHeaderText("Current Lab Status");
+        alert.setContentText(summary.toString());
+        alert.showAndWait();
+    }
+
+    private void setupAlertFilters() {
+        // Setup severity filter
+        alertSeverityFilter.getItems().addAll("All", "CRITICAL", "HIGH", "MEDIUM", "LOW");
+        alertSeverityFilter.setValue("All");
+        
+        // Setup type filter
+        alertTypeFilter.getItems().addAll("All", "SYSTEM_DOWN", "HIGH_CPU", "HIGH_RAM", "HIGH_DISK", "PROCESS_CRASH", "NETWORK_ISSUE");
+        alertTypeFilter.setValue("All");
+    }
+
+    // Chat functionality (reuse from original controller)
+    private Label addBotMessage(String text) {
+        VBox bubble = new VBox(5);
+        bubble.getStyleClass().addAll("message-bubble", "bot-bubble");
+        bubble.setMaxWidth(280);
+        
+        Label contentLabel = new Label(text);
+        contentLabel.setWrapText(true);
+        contentLabel.getStyleClass().add("message-content");
+        
+        Button copyBtn = new Button("Copy");
+        copyBtn.getStyleClass().add("copy-btn");
+        copyBtn.setOnAction(e -> {
+            copyToClipboard(contentLabel.getText());
+            copyBtn.setText("Copied!");
+            new Timer(true).schedule(new TimerTask() {
+                @Override public void run() { Platform.runLater(() -> copyBtn.setText("Copy")); }
+            }, 2000);
+        });
+        
+        bubble.getChildren().addAll(contentLabel, copyBtn);
+        
+        Platform.runLater(() -> {
+            chatHistoryBox.getChildren().add(bubble);
+            chatScrollPane.setVvalue(1.0);
+        });
+        return contentLabel;
+    }
+
+    private void addUserMessage(String message) {
+        VBox bubble = new VBox(5);
+        bubble.getStyleClass().addAll("message-bubble", "user-bubble");
+        bubble.setMaxWidth(280);
+        bubble.setAlignment(javafx.geometry.Pos.TOP_RIGHT);
+        
+        Label contentLabel = new Label(message);
+        contentLabel.setWrapText(true);
+        contentLabel.getStyleClass().add("message-content-user");
+        
+        Button copyBtn = new Button("Copy");
+        copyBtn.getStyleClass().add("copy-btn-user");
+        copyBtn.setOnAction(e -> {
+            copyToClipboard(message);
+            copyBtn.setText("Copied!");
+            new Timer(true).schedule(new TimerTask() {
+                @Override public void run() { Platform.runLater(() -> copyBtn.setText("Copy")); }
+            }, 2000);
+        });
+        
+        bubble.getChildren().addAll(contentLabel, copyBtn);
+        
+        chatHistoryBox.getChildren().add(bubble);
+        chatScrollPane.setVvalue(1.0);
+    }
+
+    private void copyToClipboard(String text) {
+        javafx.scene.input.Clipboard clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
+        javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
+        content.putString(text);
+        clipboard.setContent(content);
+    }
+
+    @FXML
+    public void handleChatMessage() {
+        String userText = chatInputField.getText();
+        if (userText == null || userText.trim().isEmpty()) return;
+
+        addUserMessage(userText);
+        chatInputField.clear();
+
+        // Add a "Thinking..." indicator
+        Label thinkingLabel = addBotMessage("AI is thinking...");
+
+        new Thread(() -> {
+            String aiResponse = fetchAIResponse(userText);
+            Platform.runLater(() -> {
+                thinkingLabel.setText(aiResponse);
+            });
+        }).start();
+    }
+
+    private String fetchAIResponse(String userInput) {
+        // Reuse AI response logic from original controller
+        if (Constants.HF_API_KEY == null || Constants.HF_API_KEY.isEmpty() || Constants.HF_API_KEY.equals("YOUR_HUGGINGFACE_API_KEY")) {
+            return "Please configure your Hugging Face API Key in config.properties to enable the AI.";
+        }
+
+        try {
+            HttpClient client = HttpClient.newHttpClient();
+            
+            JsonObject body = new JsonObject();
+            body.addProperty("model", Constants.HF_MODEL_ID);
+
+            JsonArray messages = new JsonArray();
+            JsonObject systemMessage = new JsonObject();
+            systemMessage.addProperty("role", "system");
+            systemMessage.addProperty("content", "You are the MultiLab AI Assistant for an admin dashboard. "
+                    + "Give concise, actionable answers for lab operations, troubleshooting, and command guidance. "
+                    + "If asked to perform dashboard actions, instruct clearly with exact steps.");
+            messages.add(systemMessage);
+
+            JsonObject contextMessage = new JsonObject();
+            contextMessage.addProperty("role", "system");
+            contextMessage.addProperty("content", buildChatContext());
+            messages.add(contextMessage);
+
+            JsonObject userMessage = new JsonObject();
+            userMessage.addProperty("role", "user");
+            userMessage.addProperty("content", userInput);
+            messages.add(userMessage);
+
+            body.add("messages", messages);
+            body.addProperty("max_tokens", 500);
+            body.addProperty("temperature", 0.7);
+
+            HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(Constants.HF_CHAT_URL))
+                .header("Authorization", "Bearer " + Constants.HF_API_KEY)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(new Gson().toJson(body)))
+                .build();
+
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            
+            if (response.statusCode() == 200) {
+                JsonElement parsed = new Gson().fromJson(response.body(), JsonElement.class);
+                if (parsed.isJsonObject()) {
+                    JsonObject root = parsed.getAsJsonObject();
+                    JsonArray choices = root.getAsJsonArray("choices");
+                    if (choices != null && !choices.isEmpty()) {
+                        JsonObject message = choices.get(0).getAsJsonObject().getAsJsonObject("message");
+                        if (message != null && message.has("content")) {
+                            return message.get("content").getAsString().trim();
+                        }
+                    }
+                } else if (parsed.isJsonArray()) {
+                    JsonArray jsonResponse = parsed.getAsJsonArray();
+                    if (!jsonResponse.isEmpty() && jsonResponse.get(0).getAsJsonObject().has("generated_text")) {
+                        return jsonResponse.get(0).getAsJsonObject().get("generated_text").getAsString().trim();
+                    }
+                }
+                return "AI Error: Received unexpected response format from Hugging Face.";
+            } else {
+                return "AI Error: " + response.statusCode() + ". "
+                        + "I can still help with local actions. Try: refresh, status, run command: ipconfig, send file, deploy software.";
+            }
+        } catch (Exception e) {
+            return "Connection Error: " + e.getMessage()
+                    + ". You can still use local actions: refresh, status, run command, send file, deploy software.";
+        }
+    }
+
+    private String buildChatContext() {
+        int total = computerList.size();
+        long active = computerList.stream().filter(c -> "ACTIVE".equalsIgnoreCase(c.getStatus())).count();
+        long down = total - active;
+        StringBuilder context = new StringBuilder();
+        context.append("Current lab snapshot: total=").append(total)
+                .append(", active=").append(active)
+                .append(", down=").append(down).append(". ");
+
+        if (total > 0) {
+            double avgCpu = computerList.stream().mapToDouble(ComputerModel::getCpuUsage).average().orElse(0.0);
+            double avgRam = computerList.stream().mapToDouble(ComputerModel::getRamUsage).average().orElse(0.0);
+            context.append("Average cpu=").append(String.format("%.1f%%", avgCpu))
+                    .append(", ram=").append(String.format("%.1f%%", avgRam)).append(". ");
+        }
+        context.append("Available dashboard actions: refresh, execute broadcast command, send file, deploy & install software, theme toggle.");
+        return context.toString();
+    }
+}
