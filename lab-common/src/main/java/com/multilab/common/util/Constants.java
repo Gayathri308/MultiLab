@@ -14,5 +14,6 @@ public class Constants {
     
     // Hugging Face AI Config
     public static final String HF_API_KEY = ConfigLoader.getProperty("hf.api.key", "");
-    public static final String HF_MODEL_URL = ConfigLoader.getProperty("hf.model.url", "https://api-inference.huggingface.co/models/meta-llama/Meta-Llama-3-8B-Instruct");
+    public static final String HF_CHAT_URL = ConfigLoader.getProperty("hf.chat.url", "https://router.huggingface.co/v1/chat/completions");
+    public static final String HF_MODEL_ID = ConfigLoader.getProperty("hf.model.id", "meta-llama/Meta-Llama-3-8B-Instruct");
 }

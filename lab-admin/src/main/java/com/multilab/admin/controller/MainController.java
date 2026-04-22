@@ -20,6 +20,7 @@ import java.net.URI;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 
 public class MainController {
 
@@ -182,21 +183,26 @@ public class MainController {
         try {
             HttpClient client = HttpClient.newHttpClient();
             
-            // Build the classic Hugging Face prompt for Llama 3.1
-            String prompt = "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\n" +
-                            "You are the MultiLab AI Assistant. Help the admin with lab IT issues concisely.<|eot_id|>" +
-                            "<|start_header_id|>user<|end_header_id|>\n\n" + userInput + "<|eot_id|>" +
-                            "<|start_header_id|>assistant<|end_header_id|>\n\n";
-
             JsonObject body = new JsonObject();
-            body.addProperty("inputs", prompt);
-            
-            JsonObject parameters = new JsonObject();
-            parameters.addProperty("max_new_tokens", 500);
-            body.add("parameters", parameters);
+            body.addProperty("model", Constants.HF_MODEL_ID);
+
+            JsonArray messages = new JsonArray();
+            JsonObject systemMessage = new JsonObject();
+            systemMessage.addProperty("role", "system");
+            systemMessage.addProperty("content", "You are the MultiLab AI Assistant. Help the admin with lab IT issues concisely.");
+            messages.add(systemMessage);
+
+            JsonObject userMessage = new JsonObject();
+            userMessage.addProperty("role", "user");
+            userMessage.addProperty("content", userInput);
+            messages.add(userMessage);
+
+            body.add("messages", messages);
+            body.addProperty("max_tokens", 500);
+            body.addProperty("temperature", 0.7);
 
             HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(Constants.HF_MODEL_URL))
+                .uri(URI.create(Constants.HF_CHAT_URL))
                 .header("Authorization", "Bearer " + Constants.HF_API_KEY)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(new Gson().toJson(body)))
@@ -205,14 +211,24 @@ public class MainController {
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
             
             if (response.statusCode() == 200) {
-                JsonArray jsonResponse = new Gson().fromJson(response.body(), JsonArray.class);
-                String fullText = jsonResponse.get(0).getAsJsonObject().get("generated_text").getAsString();
-                
-                // Extract only the new part
-                if (fullText.contains("assistant<|end_header_id|>\n\n")) {
-                    return fullText.split("assistant<|end_header_id|>\n\n")[1].trim();
+                JsonElement parsed = new Gson().fromJson(response.body(), JsonElement.class);
+                if (parsed.isJsonObject()) {
+                    JsonObject root = parsed.getAsJsonObject();
+                    JsonArray choices = root.getAsJsonArray("choices");
+                    if (choices != null && !choices.isEmpty()) {
+                        JsonObject message = choices.get(0).getAsJsonObject().getAsJsonObject("message");
+                        if (message != null && message.has("content")) {
+                            return message.get("content").getAsString().trim();
+                        }
+                    }
+                } else if (parsed.isJsonArray()) {
+                    // Backward compatibility for legacy inference endpoints.
+                    JsonArray jsonResponse = parsed.getAsJsonArray();
+                    if (!jsonResponse.isEmpty() && jsonResponse.get(0).getAsJsonObject().has("generated_text")) {
+                        return jsonResponse.get(0).getAsJsonObject().get("generated_text").getAsString().trim();
+                    }
                 }
-                return fullText.trim();
+                return "AI Error: Received unexpected response format from Hugging Face.";
             } else {
                 return "AI Error: " + response.statusCode() + " - " + response.body();
             }

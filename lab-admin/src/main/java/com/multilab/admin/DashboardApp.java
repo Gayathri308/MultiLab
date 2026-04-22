@@ -14,20 +14,8 @@ public class DashboardApp extends Application {
         primaryStage.setTitle("Centralized Lab Monitor - Admin Dashboard");
         primaryStage.setScene(new Scene(root));
         
-        // Force window to stay maximized and prevent un-maximizing in background
+        // Start maximized, but allow normal maximize/minimize behavior.
         primaryStage.setMaximized(true);
-        primaryStage.maximizedProperty().addListener((obs, oldVal, newVal) -> {
-            if (!newVal) {
-                javafx.application.Platform.runLater(() -> primaryStage.setMaximized(true));
-            }
-        });
-
-        // Prevent minimizing to taskbar
-        primaryStage.iconifiedProperty().addListener((obs, oldVal, newVal) -> {
-            if (newVal) {
-                javafx.application.Platform.runLater(() -> primaryStage.setIconified(false));
-            }
-        });
 
         primaryStage.show();
     }
