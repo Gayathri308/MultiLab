@@ -12,7 +12,8 @@ public class DashboardApp extends Application {
     public void start(Stage primaryStage) throws Exception {
         Parent root = FXMLLoader.load(getClass().getResource("/view/dashboard.fxml"));
         primaryStage.setTitle("Centralized Lab Monitor - Admin Dashboard");
-        primaryStage.setScene(new Scene(root, 1000, 600));
+        primaryStage.setScene(new Scene(root));
+        primaryStage.setMaximized(true);
         primaryStage.show();
     }
 
