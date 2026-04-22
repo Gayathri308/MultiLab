@@ -42,6 +42,13 @@
             <HBox styleClass="chat-header" alignment="CENTER_LEFT">
                 <Label text="Lab AI Assistant" />
             </HBox>
+            <FlowPane hgap="6" vgap="6" style="-fx-padding: 10 10 6 10;">
+                <Button text="Refresh" onAction="#quickRefresh" styleClass="action-btn" style="-fx-font-size: 10px; -fx-padding: 4 10 4 10;"/>
+                <Button text="Status" onAction="#quickStatus" styleClass="action-btn" style="-fx-font-size: 10px; -fx-padding: 4 10 4 10;"/>
+                <Button text="Send File" onAction="#quickSendFile" styleClass="action-btn" style="-fx-font-size: 10px; -fx-padding: 4 10 4 10;"/>
+                <Button text="Deploy" onAction="#quickDeploySoftware" styleClass="action-btn" style="-fx-font-size: 10px; -fx-padding: 4 10 4 10;"/>
+                <Button text="Theme" onAction="#quickToggleTheme" styleClass="action-btn" style="-fx-font-size: 10px; -fx-padding: 4 10 4 10;"/>
+            </FlowPane>
             <ScrollPane fx:id="chatScrollPane" VBox.vgrow="ALWAYS" fitToWidth="true" styleClass="chat-history">
                 <VBox fx:id="chatHistoryBox" spacing="10" />
             </ScrollPane>

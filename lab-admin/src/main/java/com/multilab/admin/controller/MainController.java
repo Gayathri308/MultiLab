@@ -21,8 +21,15 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class MainController {
+    private static final Pattern EXECUTE_COMMAND_PATTERN =
+            Pattern.compile("^(?:run|execute|broadcast)\\s+command\\s*[:\\-]?\\s*(.+)$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern RISKY_COMMAND_PATTERN =
+            Pattern.compile(".*\\b(shutdown|restart|reboot|format|del\\s+/f|rm\\s+-rf|poweroff)\\b.*", Pattern.CASE_INSENSITIVE);
 
     @FXML private TableView<ComputerModel> pcTable;
     @FXML private TableColumn<ComputerModel, String> colHostname;
@@ -163,6 +170,12 @@ public class MainController {
         addUserMessage(userText);
         chatInputField.clear();
 
+        String localActionResponse = tryHandleLocalAction(userText);
+        if (localActionResponse != null) {
+            addBotMessage(localActionResponse);
+            return;
+        }
+
         // Add a "Thinking..." indicator
         Label thinkingLabel = addBotMessage("AI is thinking...");
 
@@ -173,6 +186,138 @@ public class MainController {
                 thinkingLabel.setText(aiResponse);
             });
         }).start();
+    }
+
+    private String tryHandleLocalAction(String userText) {
+        String input = userText.trim();
+        String normalized = input.toLowerCase(Locale.ROOT);
+
+        if (normalized.equals("help") || normalized.contains("what can you do") || normalized.contains("capabilities")) {
+            return "I can directly perform admin actions:\n"
+                    + "- \"refresh\" to sync all systems\n"
+                    + "- \"status\" or \"health\" for live summary\n"
+                    + "- \"run command: <command>\" to execute on selected PCs\n"
+                    + "- \"send file\" to distribute a file\n"
+                    + "- \"deploy software\" to deploy and install\n"
+                    + "- \"dark mode\" / \"light mode\" to switch theme";
+        }
+
+        if (normalized.contains("refresh") || normalized.contains("sync")) {
+            refreshData();
+            return "Refreshing live data now. I'll update the table and system status shortly.";
+        }
+
+        if (normalized.contains("status") || normalized.contains("health") || normalized.contains("summary")) {
+            return buildHealthSummary();
+        }
+
+        Matcher executeMatcher = EXECUTE_COMMAND_PATTERN.matcher(input);
+        if (executeMatcher.matches()) {
+            String command = executeMatcher.group(1).trim();
+            if (!command.isEmpty()) {
+                executeCommand(command);
+                return "Command queued: \"" + command + "\". Choose target in the selector to execute.";
+            }
+        }
+
+        if (normalized.contains("send file") || normalized.contains("share file")) {
+            sendFile();
+            return "File selector opened. Choose a file and target system(s) to distribute.";
+        }
+
+        if (normalized.contains("deploy") || normalized.contains("install software")) {
+            deploySoftware();
+            return "Deployment selector opened. Choose installer and target system(s).";
+        }
+
+        if (normalized.contains("dark mode")) {
+            if (!themeToggle.isSelected()) {
+                themeToggle.setSelected(true);
+                toggleTheme();
+            }
+            return "Dark mode enabled.";
+        }
+
+        if (normalized.contains("light mode")) {
+            if (themeToggle.isSelected()) {
+                themeToggle.setSelected(false);
+                toggleTheme();
+            }
+            return "Light mode enabled.";
+        }
+
+        return null;
+    }
+
+    private boolean needsRiskConfirmation(String command) {
+        return RISKY_COMMAND_PATTERN.matcher(command).matches();
+    }
+
+    private boolean confirmRiskyCommand(String command) {
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+        alert.initOwner(mainContainer.getScene().getWindow());
+        alert.setTitle("Confirm High-Risk Command");
+        alert.setHeaderText("This command may disrupt lab systems.");
+        alert.setContentText("Command: " + command + "\n\nDo you want to continue?");
+
+        if (mainContainer.getStyleClass().contains("dark-mode")) {
+            alert.getDialogPane().getStyleClass().add("dark-mode");
+            alert.getDialogPane().getStylesheets().add(getClass().getResource("/view/styles.css").toExternalForm());
+        }
+
+        java.util.Optional<ButtonType> result = alert.showAndWait();
+        return result.isPresent() && result.get() == ButtonType.OK;
+    }
+
+    private void executeCommand(String command) {
+        if (command == null || command.trim().isEmpty()) {
+            statusLabel.setText("Please enter a command.");
+            return;
+        }
+        commandField.setText(command.trim());
+        broadcastCommand();
+    }
+
+    private String buildHealthSummary() {
+        int total = computerList.size();
+        long active = computerList.stream().filter(c -> "ACTIVE".equalsIgnoreCase(c.getStatus())).count();
+        long down = total - active;
+
+        StringBuilder summary = new StringBuilder();
+        summary.append("Live Lab Summary:\n");
+        summary.append("- Total systems: ").append(total).append("\n");
+        summary.append("- Active: ").append(active).append("\n");
+        summary.append("- Down/Inactive: ").append(down);
+
+        if (total > 0) {
+            double avgCpu = computerList.stream().mapToDouble(ComputerModel::getCpuUsage).average().orElse(0.0);
+            double avgRam = computerList.stream().mapToDouble(ComputerModel::getRamUsage).average().orElse(0.0);
+            double avgDisk = computerList.stream().mapToDouble(ComputerModel::getDiskUsage).average().orElse(0.0);
+            summary.append("\n- Avg CPU: ").append(String.format("%.1f%%", avgCpu));
+            summary.append("\n- Avg RAM: ").append(String.format("%.1f%%", avgRam));
+            summary.append("\n- Avg Disk: ").append(String.format("%.1f%%", avgDisk));
+        }
+
+        return summary.toString();
+    }
+
+    private String buildChatContext() {
+        int total = computerList.size();
+        long active = computerList.stream().filter(c -> "ACTIVE".equalsIgnoreCase(c.getStatus())).count();
+        long down = total - active;
+        StringBuilder context = new StringBuilder();
+        context.append("Current lab snapshot: total=").append(total)
+                .append(", active=").append(active)
+                .append(", down=").append(down).append(". ");
+
+        if (total > 0) {
+            double avgCpu = computerList.stream().mapToDouble(ComputerModel::getCpuUsage).average().orElse(0.0);
+            double avgRam = computerList.stream().mapToDouble(ComputerModel::getRamUsage).average().orElse(0.0);
+            context.append("Average cpu=").append(String.format("%.1f%%", avgCpu))
+                    .append(", ram=").append(String.format("%.1f%%", avgRam)).append(". ");
+        }
+        context.append("Available dashboard actions: refresh, execute broadcast command, send file, deploy & install software, theme toggle.");
+        return context.toString();
     }
 
     private String fetchAIResponse(String userInput) {
@@ -189,8 +334,15 @@ public class MainController {
             JsonArray messages = new JsonArray();
             JsonObject systemMessage = new JsonObject();
             systemMessage.addProperty("role", "system");
-            systemMessage.addProperty("content", "You are the MultiLab AI Assistant. Help the admin with lab IT issues concisely.");
+            systemMessage.addProperty("content", "You are the MultiLab AI Assistant for an admin dashboard. "
+                    + "Give concise, actionable answers for lab operations, troubleshooting, and command guidance. "
+                    + "If asked to perform dashboard actions, instruct clearly with exact steps.");
             messages.add(systemMessage);
+
+            JsonObject contextMessage = new JsonObject();
+            contextMessage.addProperty("role", "system");
+            contextMessage.addProperty("content", buildChatContext());
+            messages.add(contextMessage);
 
             JsonObject userMessage = new JsonObject();
             userMessage.addProperty("role", "user");
@@ -230,10 +382,12 @@ public class MainController {
                 }
                 return "AI Error: Received unexpected response format from Hugging Face.";
             } else {
-                return "AI Error: " + response.statusCode() + " - " + response.body();
+                return "AI Error: " + response.statusCode() + ". "
+                        + "I can still help with local actions. Try: refresh, status, run command: ipconfig, send file, deploy software.";
             }
         } catch (Exception e) {
-            return "Connection Error: " + e.getMessage();
+            return "Connection Error: " + e.getMessage()
+                    + ". You can still use local actions: refresh, status, run command, send file, deploy software.";
         }
     }
 
@@ -326,9 +480,15 @@ public class MainController {
 
     @FXML
     public void broadcastCommand() {
-        String command = commandField.getText();
-        if (command == null || command.isEmpty()) {
+        String commandInput = commandField.getText();
+        if (commandInput == null || commandInput.isEmpty()) {
             statusLabel.setText("Please enter a command.");
+            return;
+        }
+        final String command = commandInput.trim();
+
+        if (needsRiskConfirmation(command) && !confirmRiskyCommand(command)) {
+            statusLabel.setText("Command cancelled for safety.");
             return;
         }
 
@@ -365,9 +525,6 @@ public class MainController {
         javafx.stage.Stage stage = (javafx.stage.Stage) mainContainer.getScene().getWindow();
         java.io.File selectedFile = fileChooser.showOpenDialog(stage);
         
-        // Re-ensure maximized after file chooser closes
-        stage.setMaximized(true);
-
         if (selectedFile != null) {
             String targetHostname = showTargetSelector("Send File");
             if ("CANCELLED".equals(targetHostname)) return;
@@ -421,9 +578,6 @@ public class MainController {
         javafx.stage.Stage stage = (javafx.stage.Stage) mainContainer.getScene().getWindow();
         java.io.File selectedFile = fileChooser.showOpenDialog(stage);
         
-        // Re-ensure maximized after file chooser closes
-        stage.setMaximized(true);
-
         if (selectedFile != null) {
             String targetHostname = showTargetSelector("Deploy & Install Software");
             if ("CANCELLED".equals(targetHostname)) return;
@@ -454,5 +608,33 @@ public class MainController {
                 }
             }).start();
         }
+    }
+
+    @FXML
+    public void quickRefresh() {
+        refreshData();
+        addBotMessage("Quick action: refreshing live lab data.");
+    }
+
+    @FXML
+    public void quickStatus() {
+        addBotMessage(buildHealthSummary());
+    }
+
+    @FXML
+    public void quickSendFile() {
+        sendFile();
+    }
+
+    @FXML
+    public void quickDeploySoftware() {
+        deploySoftware();
+    }
+
+    @FXML
+    public void quickToggleTheme() {
+        themeToggle.setSelected(!themeToggle.isSelected());
+        toggleTheme();
+        addBotMessage(themeToggle.isSelected() ? "Dark mode enabled." : "Light mode enabled.");
     }
 }
