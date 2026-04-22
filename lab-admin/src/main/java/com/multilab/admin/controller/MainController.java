@@ -13,6 +13,13 @@ import java.sql.*;
 import java.util.Timer;
 import java.util.TimerTask;
 import javafx.application.Platform;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.URI;
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonArray;
 
 public class MainController {
 
@@ -83,25 +90,68 @@ public class MainController {
         }, 0, 5000);
 
         // Initialize Chatbot with a welcome message
-        addBotMessage("Hello Admin! I am your Lab Assistant. How can I help you today with errors or computer issues?");
+        addBotMessage("Hello Admin! I am your MultiLab AI Assistant (Llama 3 8B). How can I help you today?");
     }
 
-    private void addBotMessage(String message) {
-        javafx.application.Platform.runLater(() -> {
-            Label label = new Label("AI: " + message);
-            label.getStyleClass().addAll("message-bubble", "bot-bubble");
-            label.setWrapText(true);
-            chatHistoryBox.getChildren().add(label);
+    private Label addBotMessage(String text) {
+        VBox bubble = new VBox(5);
+        bubble.getStyleClass().addAll("message-bubble", "bot-bubble");
+        bubble.setMaxWidth(280);
+        
+        Label contentLabel = new Label(text);
+        contentLabel.setWrapText(true);
+        contentLabel.getStyleClass().add("message-content");
+        
+        Button copyBtn = new Button("Copy");
+        copyBtn.getStyleClass().add("copy-btn");
+        copyBtn.setOnAction(e -> {
+            copyToClipboard(contentLabel.getText());
+            copyBtn.setText("Copied!");
+            new Timer(true).schedule(new TimerTask() {
+                @Override public void run() { Platform.runLater(() -> copyBtn.setText("Copy")); }
+            }, 2000);
+        });
+        
+        bubble.getChildren().addAll(contentLabel, copyBtn);
+        
+        Platform.runLater(() -> {
+            chatHistoryBox.getChildren().add(bubble);
             chatScrollPane.setVvalue(1.0);
         });
+        return contentLabel;
     }
 
     private void addUserMessage(String message) {
-        Label label = new Label("You: " + message);
-        label.getStyleClass().addAll("message-bubble", "user-bubble");
-        label.setWrapText(true);
-        chatHistoryBox.getChildren().add(label);
+        VBox bubble = new VBox(5);
+        bubble.getStyleClass().addAll("message-bubble", "user-bubble");
+        bubble.setMaxWidth(280);
+        bubble.setAlignment(javafx.geometry.Pos.TOP_RIGHT);
+        
+        Label contentLabel = new Label(message);
+        contentLabel.setWrapText(true);
+        contentLabel.getStyleClass().add("message-content-user");
+        
+        Button copyBtn = new Button("Copy");
+        copyBtn.getStyleClass().add("copy-btn-user");
+        copyBtn.setOnAction(e -> {
+            copyToClipboard(message);
+            copyBtn.setText("Copied!");
+            new Timer(true).schedule(new TimerTask() {
+                @Override public void run() { Platform.runLater(() -> copyBtn.setText("Copy")); }
+            }, 2000);
+        });
+        
+        bubble.getChildren().addAll(contentLabel, copyBtn);
+        
+        chatHistoryBox.getChildren().add(bubble);
         chatScrollPane.setVvalue(1.0);
+    }
+
+    private void copyToClipboard(String text) {
+        javafx.scene.input.Clipboard clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
+        javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
+        content.putString(text);
+        clipboard.setContent(content);
     }
 
     @FXML
@@ -112,29 +162,62 @@ public class MainController {
         addUserMessage(userText);
         chatInputField.clear();
 
-        // Simple Diagnostic Logic
-        String response = getChatbotResponse(userText.toLowerCase());
-        
-        // Simulate thinking delay
+        // Add a "Thinking..." indicator
+        Label thinkingLabel = addBotMessage("AI is thinking...");
+
         new Thread(() -> {
-            try { Thread.sleep(500); } catch (InterruptedException e) {}
-            addBotMessage(response);
+            String aiResponse = fetchAIResponse(userText);
+            Platform.runLater(() -> {
+                // Update the thinking bubble with the actual response
+                thinkingLabel.setText(aiResponse);
+            });
         }).start();
     }
 
-    private String getChatbotResponse(String input) {
-        if (input.contains("connect") || input.contains("offline") || input.contains("down")) {
-            return "Connection Issues? Check: 1. Is the student's PC on the same LAN? 2. Is the IP in config.properties correct? 3. Is Windows Firewall blocking port 8888?";
-        } else if (input.contains("install") || input.contains("software") || input.contains("deploy")) {
-            return "Deployment Tips: Ensure you select a valid .exe or .msi file. For .msi, I use silent flags automatically. If it fails, check if the client has admin rights.";
-        } else if (input.contains("cpu") || input.contains("high usage") || input.contains("ram")) {
-            return "Performance Alert: High CPU/RAM usually means a heavy process or malware. You can use the 'Execute Broadcast' with 'tasklist' to see what's running.";
-        } else if (input.contains("file") || input.contains("transfer")) {
-            return "File Transfer: Files are saved in the 'received_files' folder on the client's desktop/directory. Check disk space if it fails.";
-        } else if (input.contains("help") || input.contains("error")) {
-            return "I can help with: Connection failures, Software installation errors, Performance monitoring, and Command execution issues. What's wrong?";
-        } else {
-            return "I'm not sure about that. Try asking about 'connection', 'installation', 'high cpu', or 'how to send files'.";
+    private String fetchAIResponse(String userInput) {
+        if (Constants.HF_API_KEY == null || Constants.HF_API_KEY.isEmpty() || Constants.HF_API_KEY.equals("YOUR_HUGGINGFACE_API_KEY")) {
+            return "Please configure your Hugging Face API Key in config.properties to enable the AI.";
+        }
+
+        try {
+            HttpClient client = HttpClient.newHttpClient();
+            
+            // Build the classic Hugging Face prompt for Llama 3.1
+            String prompt = "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\n" +
+                            "You are the MultiLab AI Assistant. Help the admin with lab IT issues concisely.<|eot_id|>" +
+                            "<|start_header_id|>user<|end_header_id|>\n\n" + userInput + "<|eot_id|>" +
+                            "<|start_header_id|>assistant<|end_header_id|>\n\n";
+
+            JsonObject body = new JsonObject();
+            body.addProperty("inputs", prompt);
+            
+            JsonObject parameters = new JsonObject();
+            parameters.addProperty("max_new_tokens", 500);
+            body.add("parameters", parameters);
+
+            HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(Constants.HF_MODEL_URL))
+                .header("Authorization", "Bearer " + Constants.HF_API_KEY)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(new Gson().toJson(body)))
+                .build();
+
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            
+            if (response.statusCode() == 200) {
+                JsonArray jsonResponse = new Gson().fromJson(response.body(), JsonArray.class);
+                String fullText = jsonResponse.get(0).getAsJsonObject().get("generated_text").getAsString();
+                
+                // Extract only the new part
+                if (fullText.contains("assistant<|end_header_id|>\n\n")) {
+                    return fullText.split("assistant<|end_header_id|>\n\n")[1].trim();
+                }
+                return fullText.trim();
+            } else {
+                return "AI Error: " + response.statusCode() + " - " + response.body();
+            }
+        } catch (Exception e) {
+            return "Connection Error: " + e.getMessage();
         }
     }
 

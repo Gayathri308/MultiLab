@@ -217,19 +217,74 @@
 
 .bot-bubble {
     -fx-background-color: #f1f5f9;
-    -fx-text-fill: #1e293b;
-    -fx-alignment: center-left;
+    -fx-background-radius: 12px 12px 12px 0px;
+    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.05), 5, 0, 0, 2);
 }
 
 .dark-mode .bot-bubble {
     -fx-background-color: #1e293b;
-    -fx-text-fill: white;
+    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.2), 5, 0, 0, 2);
 }
 
 .user-bubble {
-    -fx-background-color: #6366f1;
+    -fx-background-color: linear-gradient(to bottom right, #6366f1, #4f46e5);
+    -fx-background-radius: 12px 12px 0px 12px;
+    -fx-effect: dropshadow(three-pass-box, rgba(99, 102, 241, 0.2), 8, 0, 0, 4);
+}
+
+.message-content {
+    -fx-text-fill: #1e293b;
+    -fx-font-size: 13px;
+    -fx-line-spacing: 2px;
+}
+
+.dark-mode .message-content {
+    -fx-text-fill: #f1f5f9;
+}
+
+.message-content-user {
     -fx-text-fill: white;
-    -fx-alignment: center-right;
+    -fx-font-size: 13px;
+    -fx-line-spacing: 2px;
+}
+
+.copy-btn {
+    -fx-background-color: transparent;
+    -fx-text-fill: #6366f1;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+    -fx-padding: 2px 5px;
+    -fx-border-color: #e2e8f0;
+    -fx-border-width: 0.5px;
+    -fx-border-radius: 4px;
+}
+
+.copy-btn:hover {
+    -fx-background-color: #f8fafc;
+    -fx-border-color: #6366f1;
+}
+
+.dark-mode .copy-btn {
+    -fx-text-fill: #818cf8;
+    -fx-border-color: #334155;
+}
+
+.copy-btn-user {
+    -fx-background-color: transparent;
+    -fx-text-fill: #e2e8f0;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+    -fx-padding: 2px 5px;
+    -fx-border-color: rgba(255, 255, 255, 0.3);
+    -fx-border-width: 0.5px;
+    -fx-border-radius: 4px;
+}
+
+.copy-btn-user:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.1);
+    -fx-border-color: white;
 }
 
 .chat-input-area {

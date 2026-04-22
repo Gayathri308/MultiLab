@@ -8,7 +8,11 @@ public class Constants {
     public static final String SYSTEM_KEY = ConfigLoader.getProperty("system.key", "DEFAULT_KEY");
     
     // Database Config - H2 Embedded
-    public static final String DB_URL = ConfigLoader.getProperty("db.url", "jdbc:h2:C:/Users/Gaayu/OneDrive/Desktop/multilab/db/lab_monitoring;AUTO_SERVER=TRUE");
+    public static final String DB_URL = ConfigLoader.getProperty("db.url", "jdbc:h2:./db/lab_monitoring;DB_CLOSE_ON_EXIT=FALSE");
     public static final String DB_USER = ConfigLoader.getProperty("db.user", "sa");
     public static final String DB_PASSWORD = ConfigLoader.getProperty("db.password", "");
+    
+    // Hugging Face AI Config
+    public static final String HF_API_KEY = ConfigLoader.getProperty("hf.api.key", "");
+    public static final String HF_MODEL_URL = ConfigLoader.getProperty("hf.model.url", "https://api-inference.huggingface.co/models/meta-llama/Meta-Llama-3-8B-Instruct");
 }
