@@ -1,0 +1,20 @@
+# Maven target directories
+target/
+**/target/
+
+# Embedded H2 Database
+C:/
+db/
+*.db
+*.mv.db
+*.trace.db
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+
+# Zips and build artifacts
+*.zip
+friend_client/
+.maven_temp/
