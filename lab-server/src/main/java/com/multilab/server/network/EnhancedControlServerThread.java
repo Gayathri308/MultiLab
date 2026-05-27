@@ -105,6 +105,18 @@ public class EnhancedControlServerThread extends Thread {
                     case GET_ANALYTICS:
                         handleGetAnalyticsRequest(out, clientIP);
                         break;
+
+                    case GET_POWER_SCHEDULES:
+                        handleGetPowerSchedulesRequest(out, clientIP);
+                        break;
+                        
+                    case SAVE_POWER_SCHEDULE:
+                        handleSavePowerScheduleRequest(adminRequest, out, clientIP);
+                        break;
+                        
+                    case DELETE_POWER_SCHEDULE:
+                        handleDeletePowerScheduleRequest(adminRequest, out, clientIP);
+                        break;
                         
                     default:
                         out.writeObject("Unknown request type");
@@ -314,6 +326,47 @@ public class EnhancedControlServerThread extends Thread {
         }
         
         out.writeObject(analytics);
+        out.flush();
+    }
+
+    private void handleGetPowerSchedulesRequest(ObjectOutputStream out, String clientIP) throws Exception {
+        List<com.multilab.common.model.PowerSchedule> schedules = healthService.getPowerSchedules();
+        out.writeObject(schedules);
+        out.flush();
+    }
+    
+    private void handleSavePowerScheduleRequest(AdminRequest request, ObjectOutputStream out, String clientIP) throws Exception {
+        try {
+            com.multilab.common.model.PowerSchedule schedule = (com.multilab.common.model.PowerSchedule) request.getPayload();
+            boolean success = healthService.savePowerSchedule(schedule);
+            if (success) {
+                authService.logAuditAction(null, "ADMIN", "SAVE_POWER_SCHEDULE", 
+                                         schedule.getActionType() + " at " + schedule.getScheduleTime(), 
+                                         "Days: " + schedule.getDaysOfWeek() + ", Enabled: " + schedule.isEnabled(), clientIP);
+                out.writeObject("Schedule saved successfully");
+            } else {
+                out.writeObject("Failed to save schedule");
+            }
+        } catch (Exception e) {
+            out.writeObject("Failed to save schedule: " + e.getMessage());
+        }
+        out.flush();
+    }
+    
+    private void handleDeletePowerScheduleRequest(AdminRequest request, ObjectOutputStream out, String clientIP) throws Exception {
+        try {
+            int scheduleId = (Integer) request.getPayload();
+            boolean success = healthService.deletePowerSchedule(scheduleId);
+            if (success) {
+                authService.logAuditAction(null, "ADMIN", "DELETE_POWER_SCHEDULE", 
+                                         String.valueOf(scheduleId), "Deleted schedule ID: " + scheduleId, clientIP);
+                out.writeObject("Schedule deleted successfully");
+            } else {
+                out.writeObject("Failed to delete schedule");
+            }
+        } catch (Exception e) {
+            out.writeObject("Failed to delete schedule: " + e.getMessage());
+        }
         out.flush();
     }
 }

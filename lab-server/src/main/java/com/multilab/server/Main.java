@@ -40,6 +40,10 @@ public class Main {
             // Wire services together
             healthService.setAlertService(alertService);
             
+            // Initialize PowerSchedulerService
+            com.multilab.server.service.PowerSchedulerService powerScheduler = 
+                new com.multilab.server.service.PowerSchedulerService(healthService);
+            
             System.out.println("All services initialized successfully");
             
             // Initialize thread pools
@@ -48,6 +52,7 @@ public class Main {
             
             // Background tasks
             scheduler.scheduleAtFixedRate(healthService::markOfflineComputers, 10, 10, TimeUnit.SECONDS);
+            scheduler.scheduleAtFixedRate(powerScheduler::checkAndTriggerSchedules, 10, 30, TimeUnit.SECONDS);
             scheduler.scheduleAtFixedRate(() -> {
                 System.out.println("Active alerts: " + alertService.getActiveAlerts().size());
             }, 30, 30, TimeUnit.SECONDS);

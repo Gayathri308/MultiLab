@@ -57,9 +57,18 @@ public class HealthService {
                 "FOREIGN KEY (computer_id) REFERENCES computers(id) ON DELETE CASCADE" +
                 ");";
 
+        String createPowerSchedules = "CREATE TABLE IF NOT EXISTS power_schedules (" +
+                "id INT AUTO_INCREMENT PRIMARY KEY," +
+                "action_type VARCHAR(20) NOT NULL," +
+                "schedule_time VARCHAR(5) NOT NULL," +
+                "days_of_week VARCHAR(50) NOT NULL," +
+                "is_enabled BOOLEAN DEFAULT TRUE" +
+                ");";
+
         try (Statement stmt = conn.createStatement()) {
             stmt.execute(createComputers);
             stmt.execute(createHealthLogs);
+            stmt.execute(createPowerSchedules);
             
             // Migration for existing databases
             try {
@@ -250,5 +259,68 @@ public class HealthService {
             System.err.println("GetAll error: " + e.getMessage());
         }
         return list;
+    }
+
+    public synchronized List<com.multilab.common.model.PowerSchedule> getPowerSchedules() {
+        List<com.multilab.common.model.PowerSchedule> list = new ArrayList<>();
+        if (conn == null) return list;
+        String sql = "SELECT id, action_type, schedule_time, days_of_week, is_enabled FROM power_schedules";
+        try (Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+            while (rs.next()) {
+                list.add(new com.multilab.common.model.PowerSchedule(
+                    rs.getInt("id"),
+                    rs.getString("action_type"),
+                    rs.getString("schedule_time"),
+                    rs.getString("days_of_week"),
+                    rs.getBoolean("is_enabled")
+                ));
+            }
+        } catch (SQLException e) {
+            System.err.println("Error fetching power schedules: " + e.getMessage());
+        }
+        return list;
+    }
+
+    public synchronized boolean savePowerSchedule(com.multilab.common.model.PowerSchedule schedule) {
+        if (conn == null) return false;
+        if (schedule.getId() == 0) {
+            String sql = "INSERT INTO power_schedules (action_type, schedule_time, days_of_week, is_enabled) VALUES (?, ?, ?, ?)";
+            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                pstmt.setString(1, schedule.getActionType());
+                pstmt.setString(2, schedule.getScheduleTime());
+                pstmt.setString(3, schedule.getDaysOfWeek());
+                pstmt.setBoolean(4, schedule.isEnabled());
+                return pstmt.executeUpdate() > 0;
+            } catch (SQLException e) {
+                System.err.println("Error inserting power schedule: " + e.getMessage());
+                return false;
+            }
+        } else {
+            String sql = "UPDATE power_schedules SET action_type = ?, schedule_time = ?, days_of_week = ?, is_enabled = ? WHERE id = ?";
+            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                pstmt.setString(1, schedule.getActionType());
+                pstmt.setString(2, schedule.getScheduleTime());
+                pstmt.setString(3, schedule.getDaysOfWeek());
+                pstmt.setBoolean(4, schedule.isEnabled());
+                pstmt.setInt(5, schedule.getId());
+                return pstmt.executeUpdate() > 0;
+            } catch (SQLException e) {
+                System.err.println("Error updating power schedule: " + e.getMessage());
+                return false;
+            }
+        }
+    }
+
+    public synchronized boolean deletePowerSchedule(int id) {
+        if (conn == null) return false;
+        String sql = "DELETE FROM power_schedules WHERE id = ?";
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, id);
+            return pstmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            System.err.println("Error deleting power schedule: " + e.getMessage());
+            return false;
+        }
     }
 }

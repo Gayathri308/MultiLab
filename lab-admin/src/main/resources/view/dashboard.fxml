@@ -16,6 +16,7 @@
             <Label text="Multi-Lab Command &amp; Control" style="-fx-text-fill: #64748b; -fx-font-size: 13px;"/>
         </VBox>
         <Region HBox.hgrow="ALWAYS" />
+        <Button text="Generate Report" onAction="#generatePDFReport" styleClass="action-btn" style="-fx-background-color: #6366f1;"/>
         <Button text="Refresh" onAction="#refreshData" styleClass="action-btn"/>
         <ToggleButton fx:id="themeToggle" text="Dark Mode" onAction="#toggleTheme" styleClass="theme-toggle-btn"/>
     </HBox>
@@ -47,6 +48,7 @@
                 <Button text="Status" onAction="#quickStatus" styleClass="action-btn" style="-fx-font-size: 10px; -fx-padding: 4 10 4 10;"/>
                 <Button text="Send File" onAction="#quickSendFile" styleClass="action-btn" style="-fx-font-size: 10px; -fx-padding: 4 10 4 10;"/>
                 <Button text="Deploy" onAction="#quickDeploySoftware" styleClass="action-btn" style="-fx-font-size: 10px; -fx-padding: 4 10 4 10;"/>
+                <Button text="Report" onAction="#generatePDFReport" styleClass="action-btn" style="-fx-font-size: 10px; -fx-padding: 4 10 4 10; -fx-background-color: #6366f1;"/>
                 <Button text="Theme" onAction="#quickToggleTheme" styleClass="action-btn" style="-fx-font-size: 10px; -fx-padding: 4 10 4 10;"/>
             </FlowPane>
             <ScrollPane fx:id="chatScrollPane" VBox.vgrow="ALWAYS" fitToWidth="true" styleClass="chat-history">
@@ -65,6 +67,7 @@
         <Button text="Execute Broadcast" onAction="#broadcastCommand" styleClass="action-btn" style="-fx-background-color: #10b981;"/>
         <Button text="Send File" onAction="#sendFile" styleClass="action-btn" style="-fx-background-color: #6366f1;"/>
         <Button text="Deploy &amp; Install" onAction="#deploySoftware" styleClass="action-btn" style="-fx-background-color: #f59e0b;"/>
+        <Button text="Power Schedule" onAction="#openPowerScheduleDialog" styleClass="action-btn" style="-fx-background-color: #8b5cf6;"/>
         <Separator orientation="VERTICAL" />
         <Label fx:id="statusLabel" text="System Health: Optimal" style="-fx-font-weight: bold; -fx-text-fill: #64748b;"/>
     </HBox>

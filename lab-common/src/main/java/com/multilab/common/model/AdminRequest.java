@@ -12,7 +12,8 @@ public class AdminRequest implements Serializable {
         COMMAND, FILE, INSTALL, GET_DATA, 
         AUTHENTICATE, GET_ALERTS, RESOLVE_ALERT, 
         GET_USERS, CREATE_USER, UPDATE_USER, DELETE_USER,
-        GET_AUDIT_LOGS, GET_ANALYTICS 
+        GET_AUDIT_LOGS, GET_ANALYTICS,
+        GET_POWER_SCHEDULES, SAVE_POWER_SCHEDULE, DELETE_POWER_SCHEDULE
     }
 
     private RequestType type;

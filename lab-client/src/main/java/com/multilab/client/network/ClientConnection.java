@@ -9,13 +9,27 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.Socket;
 
+// UI and System Tray imports
+import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
+import java.awt.SystemTray;
+import java.awt.TrayIcon;
+import java.awt.PopupMenu;
+import java.awt.MenuItem;
+import java.awt.Image;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+
 public class ClientConnection {
     private boolean running = true;
-
     private static String currentStatusMessage = "System Healthy";
 
     public void start() {
         System.out.println("Client started. Attempting to connect to server...");
+        
+        // Initialize System Tray for student interactions
+        initTrayIcon();
         
         while (running) {
             try (Socket socket = new Socket(Constants.SERVER_IP, Constants.SERVER_PORT);
@@ -54,7 +68,9 @@ public class ClientConnection {
                     
                     // Check if system is in critical state
                     if (EnhancedMetricsCollector.isSystemCritical(data)) {
-                        currentStatusMessage = "System in critical state - High resource usage";
+                        if (!currentStatusMessage.startsWith("HELP:")) {
+                            currentStatusMessage = "System in critical state - High resource usage";
+                        }
                     }
                     
                     out.writeObject(data);
@@ -71,6 +87,92 @@ public class ClientConnection {
                     Thread.currentThread().interrupt();
                 }
             }
+        }
+    }
+
+    private void initTrayIcon() {
+        if (!SystemTray.isSupported()) {
+            System.out.println("SystemTray is not supported on this platform.");
+            return;
+        }
+
+        try {
+            SystemTray tray = SystemTray.getSystemTray();
+            
+            // Draw a Dodgert Blue circular icon with a white "M"
+            BufferedImage image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g2 = image.createGraphics();
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(new Color(30, 144, 255)); // Dodger Blue
+            g2.fillOval(0, 0, 15, 15);
+            g2.setColor(Color.WHITE);
+            g2.setFont(new java.awt.Font("Arial", java.awt.Font.BOLD, 10));
+            g2.drawString("M", 4, 11);
+            g2.dispose();
+
+            PopupMenu popup = new PopupMenu();
+            
+            MenuItem raiseHandItem = new MenuItem("Raise Hand (Request Help)");
+            raiseHandItem.addActionListener(e -> {
+                SwingUtilities.invokeLater(() -> {
+                    String input = JOptionPane.showInputDialog(null, 
+                            "What do you need help with?\n(This will display on the instructor's dashboard)", 
+                            "Raise Hand - MultiLab", 
+                            JOptionPane.QUESTION_MESSAGE);
+                    if (input != null && !input.trim().isEmpty()) {
+                        currentStatusMessage = "HELP: " + input.trim();
+                        System.out.println("Status updated to: " + currentStatusMessage);
+                        JOptionPane.showMessageDialog(null, 
+                                "Help request submitted to the instructor.", 
+                                "MultiLab Client", 
+                                JOptionPane.INFORMATION_MESSAGE);
+                    }
+                });
+            });
+            
+            MenuItem clearHelpItem = new MenuItem("Clear Help Request");
+            clearHelpItem.addActionListener(e -> {
+                currentStatusMessage = "System Healthy";
+                System.out.println("Status cleared to Healthy");
+                SwingUtilities.invokeLater(() -> {
+                    JOptionPane.showMessageDialog(null, 
+                            "Help request cleared.", 
+                            "MultiLab Client", 
+                            JOptionPane.INFORMATION_MESSAGE);
+                });
+            });
+            
+            MenuItem checkStatusItem = new MenuItem("View PC Status");
+            checkStatusItem.addActionListener(e -> {
+                com.multilab.common.model.EnhancedHealthData data = 
+                        EnhancedMetricsCollector.collectEnhanced(Constants.SYSTEM_KEY);
+                String msg = String.format(
+                        "Host: %s\nIP: %s\nCPU Usage: %.1f%%\nRAM Usage: %.1f%%\nDisk Usage: %.1f%%\nNetwork Connection: %s (Latency: %.1f ms)\nActive Msg: %s",
+                        data.getHostname(),
+                        data.getIpAddress(),
+                        data.getCpuUsage(),
+                        data.getRamUsage(),
+                        data.getDiskUsage(),
+                        data.isNetworkConnected() ? "Online" : "Offline",
+                        data.getNetworkLatency(),
+                        currentStatusMessage
+                );
+                SwingUtilities.invokeLater(() -> {
+                    JOptionPane.showMessageDialog(null, msg, "PC Performance Status", JOptionPane.INFORMATION_MESSAGE);
+                });
+            });
+            
+            popup.add(raiseHandItem);
+            popup.add(clearHelpItem);
+            popup.addSeparator();
+            popup.add(checkStatusItem);
+            
+            TrayIcon trayIcon = new TrayIcon(image, "MultiLab Client", popup);
+            trayIcon.setImageAutoSize(true);
+            tray.add(trayIcon);
+            System.out.println("SystemTray icon initialized successfully.");
+        } catch (Exception e) {
+            System.err.println("Error initializing SystemTray: " + e.getMessage());
         }
     }
 
@@ -102,7 +204,6 @@ public class ClientConnection {
         if (fileName.endsWith(".msi")) {
             command = "msiexec /i \"" + file.getAbsolutePath() + "\" /quiet /qn /norestart";
         } else if (fileName.endsWith(".exe")) {
-            // Trying multiple common silent flags to increase success rate
             command = "\"" + file.getAbsolutePath() + "\" /S /silent /verysilent /quiet";
         } else if (fileName.endsWith(".bat") || fileName.endsWith(".cmd")) {
             command = "\"" + file.getAbsolutePath() + "\"";
@@ -134,6 +235,20 @@ public class ClientConnection {
     }
 
     private void executeCommand(String command) {
+        if (command == null) return;
+        
+        if (command.startsWith("MSG:")) {
+            String announcement = command.substring(4).trim();
+            System.out.println("Announcement received: " + announcement);
+            SwingUtilities.invokeLater(() -> {
+                JOptionPane.showMessageDialog(null, 
+                        announcement, 
+                        "Instructor Announcement", 
+                        JOptionPane.INFORMATION_MESSAGE);
+            });
+            return;
+        }
+
         try {
             Runtime.getRuntime().exec(command);
         } catch (Exception e) {
